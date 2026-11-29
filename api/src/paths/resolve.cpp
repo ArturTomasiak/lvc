@@ -131,7 +131,7 @@ static std::vector<std::string> resolve_processed(
     bool prefix_deleted, bool include_folders, char** error_message) {
     std::vector<std::string>                  result;
     std::unordered_set<std::filesystem::path> working_dir;
-    bool excluded_match;
+    bool                                      excluded_match;
 
     if (included.empty())
         return result;
