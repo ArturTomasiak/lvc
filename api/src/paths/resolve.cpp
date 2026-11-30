@@ -24,7 +24,7 @@ process_input(const std::vector<std::string>& inputs, std::vector<ProcessedInput
             input.erase(0, 1);
         }
         processed.root      = input.front() == '/';
-        processed.directory = std::filesystem::is_directory(input);
+        processed.directory = input.back() == '/';
         processed.path_components.reserve(PREALLOCATE_SMALL);
         stream.clear();
         stream.str(input);
@@ -108,6 +108,7 @@ static bool rule_selects_file(const ProcessedInput& rule, const std::vector<std:
 static bool match(
     const std::filesystem::path& relative_path, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded,
     bool& excluded_match) {
+    excluded_match = false;
     std::vector<std::string> components;
     components.reserve(PREALLOCATE_SMALL);
 
@@ -150,9 +151,8 @@ static std::vector<std::filesystem::path> resolve_processed(
                 continue;
             working_dir.insert(std::move(relative_path));
             if (!match(relative_path, included, excluded, excluded_match)) {
-                continue;
-            } else if (excluded_match) {
-                iterator.disable_recursion_pending();
+                if (excluded_match)
+                    iterator.disable_recursion_pending();
                 continue;
             }
             result.push_back(std::move(relative_path));
