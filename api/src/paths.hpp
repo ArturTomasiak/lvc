@@ -62,6 +62,6 @@ class Paths {
     ~Paths();
     void                  move_pending(const Pending& entry);
     std::filesystem::path get_tmp_file();
-    std::vector<std::string>
+    std::vector<std::filesystem::path>
     resolve(const std::vector<std::string>& inputs, const std::string version_id, bool prefix_deleted, bool include_folders);
 };

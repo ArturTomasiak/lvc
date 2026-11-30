@@ -46,7 +46,8 @@ namespace repository {
 namespace version {
     void create(Paths& paths, const std::vector<std::string>& input_raw, std::string message, std::string author, char** error_message);
     void create_tmp(
-        Paths& paths, const std::filesystem::path& operation, const std::unordered_set<std::string_view>& ignore, char** error_message);
+        Paths& paths, const std::filesystem::path& operation, const std::unordered_set<std::filesystem::path>& ignore,
+        char** error_message);
 
     std::vector<std::string> checkout(Paths& paths, char** error_message);
 

@@ -4,14 +4,12 @@
 
 struct ProcessedInput {
     bool                     root      = false;
-    bool                     exclude   = false;
     bool                     directory = false;
     std::vector<std::string> path_components;
 };
 
-static std::vector<ProcessedInput> process_input(const std::vector<std::string>& inputs) {
-    std::vector<ProcessedInput> result;
-    result.reserve(inputs.size());
+static void
+process_input(const std::vector<std::string>& inputs, std::vector<ProcessedInput>& included, std::vector<ProcessedInput>& excluded) {
     std::string       component;
     std::stringstream stream;
     for (std::string input : inputs) {
@@ -21,8 +19,9 @@ static std::vector<ProcessedInput> process_input(const std::vector<std::string>&
         if (input.empty() || input == "!")
             continue;
         ProcessedInput processed;
+        bool           exclude = false;
         if (input.front() == '!') {
-            processed.exclude = true;
+            exclude = true;
             input.erase(0, 1);
         }
         processed.root      = input.front() == '/';
@@ -37,10 +36,9 @@ static std::vector<ProcessedInput> process_input(const std::vector<std::string>&
                 goto invalid;
             processed.path_components.push_back(component);
         }
-        result.push_back(std::move(processed));
+        (exclude ? excluded : included).push_back(std::move(processed));
     invalid:;
     }
-    return result;
 }
 
 static bool match_glob(std::string_view pattern, std::string_view text) {
@@ -126,10 +124,10 @@ static bool match(
     return false;
 }
 
-static std::vector<std::string> resolve_processed(
+static std::vector<std::filesystem::path> resolve_processed(
     Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& version_id,
     bool prefix_deleted, bool include_folders, char** error_message) {
-    std::vector<std::string>                  result;
+    std::vector<std::filesystem::path>        result;
     std::unordered_set<std::filesystem::path> working_dir;
     bool                                      excluded_match;
 
@@ -156,7 +154,7 @@ static std::vector<std::string> resolve_processed(
                 }
                 continue;
             }
-            result.push_back(std::move(relative_path.generic_string()));
+            result.push_back(std::move(relative_path));
         }
     } catch (const std::filesystem::filesystem_error& error) {
         error_message_creator("Directory iteration failure", error_message);
@@ -172,27 +170,25 @@ static std::vector<std::string> resolve_processed(
             if (object.type == object::type::tree)
                 continue;
         if (!working_dir.contains(object.path)) {
-            if (match(object.path, included, excluded, excluded_match))
-                result.push_back(std::move(prefix_deleted ? PREFIX_DELETED + object.path.generic_string() : object.path.generic_string()));
+            if (match(object.path, included, excluded, excluded_match)) {
+                if (prefix_deleted)
+                    result.emplace_back(PREFIX_DELETED) += object.path;
+                else
+                    result.push_back(std::move(object.path));
+            }
         }
     }
 
     return result;
 }
 
-std::vector<std::string>
+std::vector<std::filesystem::path>
 Paths::resolve(const std::vector<std::string>& inputs, const std::string version_id, bool prefix_deleted, bool include_folders) {
-    std::vector<ProcessedInput> processed = process_input(inputs);
-
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
-    included.reserve(processed.size());
-    excluded.reserve(processed.size());
-    for (ProcessedInput& item : processed)
-        (item.exclude ? excluded : included).push_back(std::move(item));
+    included.reserve(inputs.size());
+    excluded.reserve(inputs.size());
+    process_input(inputs, included, excluded);
 
-    std::vector<std::string> result =
-        resolve_processed(*this, included, excluded, version_id, prefix_deleted, include_folders, error_message);
-
-    return result;
+    return resolve_processed(*this, included, excluded, version_id, prefix_deleted, include_folders, error_message);
 }

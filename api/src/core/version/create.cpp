@@ -160,7 +160,7 @@ remove_subtree(TreeRelation& tree_relation, const std::filesystem::path& relativ
 
 static std::string build(
     const std::filesystem::path& object_dir, const std::filesystem::path& working_dir, const std::string& tree_id,
-    const std::vector<std::string>& status, ObjectMap& object_map, char** error_message) {
+    const std::vector<std::filesystem::path>& status, ObjectMap& object_map, char** error_message) {
     TreeRelation tree_relation = tree_relation_create({}, {});
 
     if (!tree_id.empty())
@@ -192,14 +192,15 @@ static std::string build(
     return tree_builder(tree_relation, object_dir, error_message);
 }
 
-static std::vector<std::string> process_input(
+static std::vector<std::filesystem::path> process_input(
     Paths& paths, const std::vector<std::string>& input_raw, const std::string& version_id, char** error_message, ObjectMap& object,
     VersionMap& version) {
-    version                        = version::map_all_objects(paths, version_id, {}, error_message);
-    std::vector<std::string> input = paths.resolve(input_raw, version_id, 1, 1);
+    version                                  = version::map_all_objects(paths, version_id, {}, error_message);
+    std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, 1, 1);
 
     if (std::filesystem::exists(paths.ignore)) {
-        const std::vector<std::string>       ignore = paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version_id, 1, 1);
+        const std::vector<std::filesystem::path> ignore =
+            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version_id, 1, 1);
         std::unordered_set<std::string_view> ignore_entries;
         ignore_entries.reserve(ignore.size());
         for (const std::string& entry : ignore)
@@ -207,7 +208,7 @@ static std::vector<std::string> process_input(
         std::erase_if(input, [&ignore_entries](const std::string& entry) { return ignore_entries.contains(entry); });
     }
 
-    std::erase_if(input, [&object, &version, &paths, &error_message](std::string& entry) {
+    std::erase_if(input, [&object, &version, &paths, &error_message](std::filesystem::path& entry) {
         const auto it = version.find(entry);
         if (it == version.end() || it->second.type != object::type::blob)
             return false;
@@ -250,17 +251,17 @@ static bool confirm_input(Paths& paths, const std::vector<std::string>& input, V
 
 void version::create(
     Paths& paths, const std::vector<std::string>& input_raw, std::string message, std::string author, char** error_message) {
-    ObjectMap                      object_map;
-    VersionMap                     version_map;
-    const std::string              branch_name    = io::content(paths.current, 0, 0, error_message);
-    const std::filesystem::path    branch         = paths.branch / branch_name;
-    const std::vector<std::string> branch_content = io::content_lines(branch, 1, 0, error_message);
-    const std::string              version_id     = branch_content.size() <= 1 ? std::string{} : branch_content[1];
-    const std::string              category       = category::get(branch_content[0]);
-    const std::vector<std::string> input          = process_input(paths, input_raw, version_id, error_message, object_map, version_map);
-    const std::filesystem::path    local          = paths.local / branch_name;
-    const std::filesystem::path    merge          = local / filename_merge;
-    const std::filesystem::path    conflict       = local / filename_conflict;
+    ObjectMap                                object_map;
+    VersionMap                               version_map;
+    const std::string                        branch_name    = io::content(paths.current, 0, 0, error_message);
+    const std::filesystem::path              branch         = paths.branch / branch_name;
+    const std::vector<std::string>           branch_content = io::content_lines(branch, 1, 0, error_message);
+    const std::string                        version_id     = branch_content.size() <= 1 ? std::string{} : branch_content[1];
+    const std::string                        category       = category::get(branch_content[0]);
+    const std::vector<std::filesystem::path> input    = process_input(paths, input_raw, version_id, error_message, object_map, version_map);
+    const std::filesystem::path              local    = paths.local / branch_name;
+    const std::filesystem::path              merge    = local / filename_merge;
+    const std::filesystem::path              conflict = local / filename_conflict;
     const std::string merge_buffer = std::filesystem::is_regular_file(merge) ? io::content(merge, 0, 0, error_message) : std::string{};
 
 #if CONFIRM_VERSION_INPUT == true
@@ -313,7 +314,7 @@ void version::create(
 }
 
 void version::create_tmp(
-    Paths& paths, const std::filesystem::path& operation, const std::unordered_set<std::string_view>& ignore, char** error_message) {
+    Paths& paths, const std::filesystem::path& operation, const std::unordered_set<std::filesystem::path>& ignore, char** error_message) {
     const Pending               pending    = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = operation / filename_tmp};
     const std::filesystem::path object_dir = operation / foldername_object;
     ObjectMap                   object_map;
@@ -322,7 +323,7 @@ void version::create_tmp(
     if (!std::filesystem::is_directory(object_dir))
         std::filesystem::create_directories(object_dir);
 
-    std::vector<std::string> status;
+    std::vector<std::filesystem::path> status;
     try {
         std::filesystem::recursive_directory_iterator iterator(paths.root);
         for (const std::filesystem::directory_entry& entry : iterator) {
@@ -337,7 +338,7 @@ void version::create_tmp(
 
                 continue;
             }
-            status.emplace_back(relative);
+            status.push_back(std::move(relative));
         }
     } catch (const std::filesystem::filesystem_error& error) {
         error_message_creator("Directory iteration failure", error_message);
