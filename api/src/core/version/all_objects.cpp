@@ -8,19 +8,18 @@ static void get_all_paths(
         object::info       object;
         const std::string& line = content[i];
 
-        size_t      position = line.find(' ');
-        std::string type     = line.substr(0, position);
+        const size_t first  = line.find(' ');
+        const size_t second = line.find(' ', first + 1);
+
+        std::string_view  type(line.data(), first);
+        const std::string name = line.substr(second + 1);
 
         object.type = type == TYPE_TREE ? object::type::tree : object::type::blob;
-
-        object.id        = line.substr(position + 1);
-        position         = object.id.find(' ');
-        std::string name = object.id.substr(position + 1);
-        object.id        = object.id.substr(0, position);
-        object.path      = current / name;
+        object.id.assign(line, first + 1, second - first - 1);
+        object.path = current / name;
 
         if (valid_name(name) == false)
-            error_message_creator("Invalid " + type + " name: " + name + "\nSuspected tampering within .lvc", error_message);
+            error_message_creator("Invalid " + std::string(type) + " name: " + name + "\nSuspected tampering within .lvc", error_message);
 
         if (!ignore.contains(object.path.string()))
             out.push_back(object);
@@ -44,35 +43,33 @@ std::vector<object::info> version::all_objects(
 
 static void map_get_all_paths(
     const std::filesystem::path& object_folder, std::unordered_map<std::filesystem::path, object::info>& out, const std::string tree_id,
-    const std::filesystem::path current, const std::unordered_set<std::string_view>& ignore, char** error_message) {
+    const std::filesystem::path& current, char** error_message) {
     std::vector<std::string> content = io::content_lines(object_folder / tree_id, 1, 0, error_message);
     for (size_t i = 1; i < content.size(); i++) {
-        object::info       object;
-        const std::string& line = content[i];
+        object::info object;
 
-        size_t      position = line.find(' ');
-        std::string type     = line.substr(0, position);
+        const std::string& line   = content[i];
+        const size_t       first  = line.find(' ');
+        const size_t       second = line.find(' ', first + 1);
+
+        std::string_view  type(line.data(), first);
+        const std::string name = line.substr(second + 1);
 
         object.type = type == TYPE_TREE ? object::type::tree : object::type::blob;
-
-        object.id        = line.substr(position + 1);
-        position         = object.id.find(' ');
-        std::string name = object.id.substr(position + 1);
-        object.id        = object.id.substr(0, position);
-        object.path      = current / name;
+        object.id.assign(line, first + 1, second - first - 1);
+        object.path = current / name;
 
         if (valid_name(name) == false)
-            error_message_creator("Invalid " + type + " name: " + name + "\nSuspected tampering within .lvc", error_message);
+            error_message_creator("Invalid " + std::string(type) + " name: " + name + "\nSuspected tampering within .lvc", error_message);
 
-        if (!ignore.contains(object.path.string()))
-            out.insert({object.path, object});
+        out.insert({object.path, std::move(object)});
         if (object.type == object::type::tree)
-            map_get_all_paths(object_folder, out, object.id, object.path, ignore, error_message);
+            map_get_all_paths(object_folder, out, object.id, object.path, error_message);
     }
 }
 
 std::unordered_map<std::filesystem::path, object::info>
-version::map_all_objects(Paths& paths, const std::string& id, const std::unordered_set<std::string_view>& ignore, char** error_message) {
+version::map_all_objects(Paths& paths, const std::string& id, char** error_message) {
     if (id.empty())
         return {};
     std::vector<std::string> version_content = io::content_lines(paths.object / id, 1, 0, error_message);
@@ -80,6 +77,6 @@ version::map_all_objects(Paths& paths, const std::string& id, const std::unorder
         return {};
     std::unordered_map<std::filesystem::path, object::info> out;
     out.reserve(PREALLOCATE);
-    map_get_all_paths(paths.object, out, version_content[VERSION_ROOT_TREE], "", ignore, error_message);
+    map_get_all_paths(paths.object, out, version_content[VERSION_ROOT_TREE], "", error_message);
     return out;
 }

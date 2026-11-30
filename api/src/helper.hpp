@@ -35,8 +35,8 @@ namespace io {
     std::vector<std::string> stream_to_lines(std::istream& stream);
 }
 
-inline bool valid_name(std::string& name) {
-    if (name.empty() || name == "." || name == "..")
+inline bool valid_name(std::string_view name) {
+    if (name.empty() || name == "..")
         return false;
 
     if (name.find_first_of("/\\\0\n") != std::string_view::npos)

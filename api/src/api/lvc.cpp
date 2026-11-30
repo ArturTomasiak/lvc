@@ -135,7 +135,7 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
 
     std::vector<std::filesystem::path> input = paths.resolve(raw_input, version_id, 1, 0);
 
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, {}, error_message);
+    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, error_message);
 
     for (std::filesystem::path& path : input) {
         const auto it = version.find(path);

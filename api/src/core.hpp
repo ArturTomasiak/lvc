@@ -59,8 +59,7 @@ namespace version {
     std::vector<object::info> all_objects(
         const std::filesystem::path& object, const std::string& id, const std::unordered_set<std::string_view>& ignore,
         char** error_message);
-    std::unordered_map<std::filesystem::path, object::info>
-    map_all_objects(Paths& paths, const std::string& id, const std::unordered_set<std::string_view>& ignore, char** error_message);
+    std::unordered_map<std::filesystem::path, object::info> map_all_objects(Paths& paths, const std::string& id, char** error_message);
 }
 
 namespace branch {

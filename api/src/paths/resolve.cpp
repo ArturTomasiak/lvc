@@ -50,16 +50,14 @@ static bool match_glob(std::string_view pattern, std::string_view text) {
 
     while (text_pos < text.size()) {
         if (pattern_pos < pattern.size() && pattern[pattern_pos] == '*') {
-            star_pos = pattern_pos++;
+            star_pos  = pattern_pos++;
             retry_pos = text_pos;
-        } else if (pattern_pos < pattern.size() &&
-                (pattern[pattern_pos] == '?' ||
-                    pattern[pattern_pos] == text[text_pos])) {
+        } else if (pattern_pos < pattern.size() && (pattern[pattern_pos] == '?' || pattern[pattern_pos] == text[text_pos])) {
             ++pattern_pos;
             ++text_pos;
         } else if (star_pos != no_star) {
             pattern_pos = star_pos + 1;
-            text_pos = ++retry_pos;
+            text_pos    = ++retry_pos;
         } else {
             return false;
         }
@@ -137,7 +135,7 @@ static std::vector<std::filesystem::path> resolve_processed(
         return result;
 
     result.reserve(PREALLOCATE);
-    working_dir.reserve(PREALLOCATE);
+    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, error_message);
 
     try {
         std::filesystem::recursive_directory_iterator iterator(paths.root);
@@ -149,7 +147,11 @@ static std::vector<std::filesystem::path> resolve_processed(
             }
             if (!include_folders && entry.is_directory())
                 continue;
-            working_dir.insert(std::move(relative_path));
+            if (!version.empty()) {
+                const auto it = version.find(relative_path);
+                if (it != version.end())
+                    version.erase(it);
+            }
             if (!match(relative_path, included, excluded, excluded_match)) {
                 if (excluded_match)
                     iterator.disable_recursion_pending();
@@ -162,11 +164,11 @@ static std::vector<std::filesystem::path> resolve_processed(
         return {};
     }
 
-    if (version_id.empty())
+    if (version.empty())
         return result;
 
-    std::vector<object::info> version = version::all_objects(paths.object, version_id, {}, error_message);
-    for (const object::info& object : version) {
+    for (auto it = version.begin(); it != version.end(); it++) {
+        object::info& object = it->second;
         if (!include_folders)
             if (object.type == object::type::tree)
                 continue;
