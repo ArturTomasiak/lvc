@@ -19,9 +19,8 @@ process_input(const std::vector<std::string>& inputs, std::vector<ProcessedInput
         if (input.empty() || input == "!")
             continue;
         ProcessedInput processed;
-        bool           exclude = false;
-        if (input.front() == '!') {
-            exclude = true;
+        bool           exclude = input.front() == '!';
+        if (exclude) {
             input.erase(0, 1);
         }
         processed.root      = input.front() == '/';
@@ -50,15 +49,17 @@ static bool match_glob(std::string_view pattern, std::string_view text) {
     size_t retry_pos   = 0;
 
     while (text_pos < text.size()) {
-        if (pattern_pos < pattern.size() && (pattern[pattern_pos] == '?' || pattern[pattern_pos] == text[text_pos])) {
-            pattern_pos++;
-            text_pos++;
-        } else if (pattern_pos < pattern.size() && pattern[pattern_pos] == '*') {
-            star_pos  = pattern_pos++;
+        if (pattern_pos < pattern.size() && pattern[pattern_pos] == '*') {
+            star_pos = pattern_pos++;
             retry_pos = text_pos;
+        } else if (pattern_pos < pattern.size() &&
+                (pattern[pattern_pos] == '?' ||
+                    pattern[pattern_pos] == text[text_pos])) {
+            ++pattern_pos;
+            ++text_pos;
         } else if (star_pos != no_star) {
             pattern_pos = star_pos + 1;
-            text_pos    = retry_pos++;
+            text_pos = ++retry_pos;
         } else {
             return false;
         }
@@ -149,9 +150,9 @@ static std::vector<std::filesystem::path> resolve_processed(
                 continue;
             working_dir.insert(std::move(relative_path));
             if (!match(relative_path, included, excluded, excluded_match)) {
-                if (excluded_match) {
-                    iterator.disable_recursion_pending();
-                }
+                continue;
+            } else if (excluded_match) {
+                iterator.disable_recursion_pending();
                 continue;
             }
             result.push_back(std::move(relative_path));
