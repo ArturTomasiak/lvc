@@ -199,13 +199,13 @@ static std::vector<std::filesystem::path> process_input(
     std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, 1, 1);
 
     if (std::filesystem::exists(paths.ignore)) {
-        const std::vector<std::filesystem::path> ignore =
-            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version_id, 1, 1);
-        std::unordered_set<std::string_view> ignore_entries;
-        ignore_entries.reserve(ignore.size());
-        for (const std::string& entry : ignore)
-            ignore_entries.insert(entry);
-        std::erase_if(input, [&ignore_entries](const std::string& entry) { return ignore_entries.contains(entry); });
+        const std::vector<std::filesystem::path> ignore = paths.resolve(
+            io::content_lines(paths.ignore, 0, 0, error_message), version_id, 1, 1);
+
+        const std::unordered_set<std::filesystem::path> ignore_entries(ignore.begin(), ignore.end());
+        std::erase_if(input, [&ignore_entries](const std::filesystem::path& entry) {
+            return ignore_entries.contains(entry);
+        });
     }
 
     std::erase_if(input, [&object, &version, &paths, &error_message](std::filesystem::path& entry) {
@@ -226,9 +226,9 @@ static std::vector<std::filesystem::path> process_input(
     return input;
 }
 
-static bool confirm_input(Paths& paths, const std::vector<std::string>& input, VersionMap& version_map, const std::string& branch_name) {
+static bool confirm_input(Paths& paths, const std::vector<std::filesystem::path>& input, VersionMap& version_map, const std::string& branch_name) {
     std::cout << "Snapshot contents:\n";
-    for (const std::string path : input) {
+    for (const std::filesystem::path& path : input) {
         const auto status = std::filesystem::status(paths.root / path);
         const auto it     = version_map.find(path);
         if (status.type() == std::filesystem::file_type::regular)
