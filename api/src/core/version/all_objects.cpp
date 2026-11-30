@@ -62,9 +62,11 @@ static void map_get_all_paths(
         if (valid_name(name) == false)
             error_message_creator("Invalid " + std::string(type) + " name: " + name + "\nSuspected tampering within .lvc", error_message);
 
-        out.insert({object.path, std::move(object)});
-        if (object.type == object::type::tree)
-            map_get_all_paths(object_folder, out, object.id, object.path, error_message);
+        const auto it = out.emplace(object.path, std::move(object)).first;
+
+        if (it->second.type == object::type::tree) {
+            map_get_all_paths(object_folder, out, it->second.id, it->second.path, error_message);
+        }
     }
 }
 

@@ -95,13 +95,13 @@ static void tree_from_version(
     const std::filesystem::path& object_dir, TreeRelation& tree_relation, const std::string& tree_id, std::filesystem::path current,
     char** error_message) {
     std::vector<std::string> tree_content = io::content_lines(object_dir / tree_id, 1, 0, error_message);
-    tree_relation.tree.relative = current;
+    tree_relation.tree.relative           = current;
     for (size_t i = 1; i < tree_content.size(); ++i) {
         std::string   line = tree_content[i];
         VersionObject object;
 
-        const size_t       first  = line.find(' ');
-        const size_t       second = line.find(' ', first + 1);
+        const size_t first  = line.find(' ');
+        const size_t second = line.find(' ', first + 1);
 
         object.type.assign(line, 0, first);
         object.id.assign(line, first + 1, second - first - 1);
@@ -207,6 +207,8 @@ static std::vector<std::filesystem::path> process_input(
             return false;
 
         const std::filesystem::path path = paths.root / entry;
+        if (!std::filesystem::is_regular_file(path))
+            return false;
         std::string buffer = io::content(path, 0, 0, error_message);
         std::string id;
         object::create(paths.object, TYPE_BLOB, buffer, id, error_message);
