@@ -4,14 +4,12 @@
 
 struct ProcessedInput {
     bool                     root      = false;
-    bool                     exclude   = false;
     bool                     directory = false;
     std::vector<std::string> path_components;
 };
 
-static std::vector<ProcessedInput> process_input(const std::vector<std::string>& inputs) {
-    std::vector<ProcessedInput> result;
-    result.reserve(inputs.size());
+static void
+process_input(const std::vector<std::string>& inputs, std::vector<ProcessedInput>& included, std::vector<ProcessedInput>& excluded) {
     std::string       component;
     std::stringstream stream;
     for (std::string input : inputs) {
@@ -21,8 +19,8 @@ static std::vector<ProcessedInput> process_input(const std::vector<std::string>&
         if (input.empty() || input == "!")
             continue;
         ProcessedInput processed;
-        if (input.front() == '!') {
-            processed.exclude = true;
+        bool           exclude = input.front() == '!';
+        if (exclude) {
             input.erase(0, 1);
         }
         processed.root      = input.front() == '/';
@@ -31,16 +29,15 @@ static std::vector<ProcessedInput> process_input(const std::vector<std::string>&
         stream.clear();
         stream.str(input);
         while (std::getline(stream, component, '/')) {
-            if (component.empty() || component == ".")
+            if (component.empty())
                 continue;
             if (component == "..")
                 goto invalid;
             processed.path_components.push_back(component);
         }
-        result.push_back(std::move(processed));
+        (exclude ? excluded : included).push_back(std::move(processed));
     invalid:;
     }
-    return result;
 }
 
 static bool match_glob(std::string_view pattern, std::string_view text) {
@@ -52,15 +49,15 @@ static bool match_glob(std::string_view pattern, std::string_view text) {
     size_t retry_pos   = 0;
 
     while (text_pos < text.size()) {
-        if (pattern_pos < pattern.size() && (pattern[pattern_pos] == '?' || pattern[pattern_pos] == text[text_pos])) {
-            pattern_pos++;
-            text_pos++;
-        } else if (pattern_pos < pattern.size() && pattern[pattern_pos] == '*') {
+        if (pattern_pos < pattern.size() && pattern[pattern_pos] == '*') {
             star_pos  = pattern_pos++;
             retry_pos = text_pos;
+        } else if (pattern_pos < pattern.size() && (pattern[pattern_pos] == '?' || pattern[pattern_pos] == text[text_pos])) {
+            ++pattern_pos;
+            ++text_pos;
         } else if (star_pos != no_star) {
             pattern_pos = star_pos + 1;
-            text_pos    = retry_pos++;
+            text_pos    = ++retry_pos;
         } else {
             return false;
         }
@@ -106,9 +103,10 @@ static bool rule_selects_file(const ProcessedInput& rule, const std::vector<std:
     return false;
 }
 
-static void iterate(
-    const std::filesystem::path& relative_path, std::vector<std::string>& result, const std::vector<ProcessedInput>& included,
-    const std::vector<ProcessedInput>& excluded, bool prefix_deleted) {
+static bool match(
+    const std::filesystem::path& relative_path, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded,
+    bool& excluded_match) {
+    excluded_match = false;
     std::vector<std::string> components;
     components.reserve(PREALLOCATE_SMALL);
 
@@ -119,28 +117,25 @@ static void iterate(
         std::any_of(included.begin(), included.end(), [&](const ProcessedInput& rule) { return rule_selects_file(rule, components); });
 
     if (included_match) {
-        bool excluded_match =
+        excluded_match =
             std::any_of(excluded.begin(), excluded.end(), [&](const ProcessedInput& rule) { return rule_selects_file(rule, components); });
-
-        if (!excluded_match) {
-            std::string out;
-            if (prefix_deleted)
-                out += PREFIX_DELETED;
-            out += relative_path.generic_string();
-            result.push_back(std::move(out));
-        }
+        return !excluded_match;
     }
+    return false;
 }
 
-static std::vector<std::string> resolve_processed(
+static std::vector<std::filesystem::path> resolve_processed(
     Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& version_id,
     bool prefix_deleted, bool include_folders, char** error_message) {
-    std::vector<std::string> result;
+    std::vector<std::filesystem::path>        result;
+    std::unordered_set<std::filesystem::path> working_dir;
+    bool                                      excluded_match;
 
     if (included.empty())
         return result;
 
     result.reserve(PREALLOCATE);
+    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, error_message);
 
     try {
         std::filesystem::recursive_directory_iterator iterator(paths.root);
@@ -150,43 +145,53 @@ static std::vector<std::string> resolve_processed(
                 iterator.disable_recursion_pending();
                 continue;
             }
-            if (!include_folders)
-                if (std::filesystem::is_directory(entry))
-                    continue;
-            iterate(relative_path, result, included, excluded, 0);
+            if (!include_folders && entry.is_directory())
+                continue;
+            if (!version.empty()) {
+                const auto it = version.find(relative_path);
+                if (it != version.end())
+                    version.erase(it);
+            }
+            if (!match(relative_path, included, excluded, excluded_match)) {
+                if (excluded_match)
+                    iterator.disable_recursion_pending();
+                continue;
+            }
+            result.push_back(std::move(relative_path));
         }
     } catch (const std::filesystem::filesystem_error& error) {
         error_message_creator("Directory iteration failure", error_message);
         return {};
     }
 
-    if (!version_id.empty()) {
-        std::vector<std::filesystem::path> deleted = version::deleted_since(paths, version_id, error_message);
-        CHECKERROR(error_message, {});
-        for (const std::filesystem::path& path : deleted) {
-            if (!include_folders)
-                if (std::filesystem::is_directory(path))
-                    continue;
-            iterate(path, result, included, excluded, prefix_deleted);
+    if (version.empty())
+        return result;
+
+    for (auto it = version.begin(); it != version.end(); it++) {
+        object::info& object = it->second;
+        if (!include_folders)
+            if (object.type == object::type::tree)
+                continue;
+        if (!working_dir.contains(object.path)) {
+            if (match(object.path, included, excluded, excluded_match)) {
+                if (prefix_deleted)
+                    result.emplace_back(PREFIX_DELETED) += object.path;
+                else
+                    result.push_back(std::move(object.path));
+            }
         }
     }
 
     return result;
 }
 
-std::vector<std::string>
+std::vector<std::filesystem::path>
 Paths::resolve(const std::vector<std::string>& inputs, const std::string version_id, bool prefix_deleted, bool include_folders) {
-    std::vector<ProcessedInput> processed = process_input(inputs);
-
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
-    included.reserve(processed.size());
-    excluded.reserve(processed.size());
-    for (ProcessedInput& item : processed)
-        (item.exclude ? excluded : included).push_back(std::move(item));
+    included.reserve(inputs.size());
+    excluded.reserve(inputs.size());
+    process_input(inputs, included, excluded);
 
-    std::vector<std::string> result =
-        resolve_processed(*this, included, excluded, version_id, prefix_deleted, include_folders, error_message);
-
-    return result;
+    return resolve_processed(*this, included, excluded, version_id, prefix_deleted, include_folders, error_message);
 }

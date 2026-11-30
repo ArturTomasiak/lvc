@@ -6,13 +6,13 @@ std::vector<std::string> version::checkout(Paths& paths, char** error_message) {
     const std::vector<std::string> branch_content = io::content_lines(branch, 1, 1, error_message);
     const std::string              version        = branch_content.empty() ? "" : branch_content[0];
 
-    std::unordered_map<std::filesystem::path, object::info> version_map = version::map_all_objects(paths, version, {}, error_message);
+    std::unordered_map<std::filesystem::path, object::info> version_map = version::map_all_objects(paths, version, error_message);
     std::vector<object::info>                               working_dir = branch::all_objects(paths, error_message);
-    const std::vector<std::string> ignore = paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version, 0, 1);
+    const std::vector<std::filesystem::path> ignore = paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version, 0, 1);
 
     std::unordered_set<std::filesystem::path> ignore_entries;
     ignore_entries.reserve(ignore.size());
-    for (const std::string& entry : ignore)
+    for (const std::filesystem::path& entry : ignore)
         ignore_entries.insert(std::move(entry));
 
     std::erase_if(working_dir, [&ignore_entries](const object::info& entry) { return ignore_entries.contains(entry.path); });

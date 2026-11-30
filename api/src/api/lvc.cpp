@@ -133,18 +133,17 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
     for (size_t i = 2; i < argc; i++)
         raw_input.push_back(argv[i]);
 
-    std::vector<std::string> input = paths.resolve(raw_input, version_id, 1, 0);
+    std::vector<std::filesystem::path> input = paths.resolve(raw_input, version_id, 1, 0);
 
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, {}, error_message);
+    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, error_message);
 
-    for (std::string& path : input) {
-        const bool deleted = path.starts_with(PREFIX_DELETED);
-        const auto it      = version.find(path);
-        if (deleted) {
-            path.erase(0, strlen(PREFIX_DELETED));
-            std::cout << "Deleted " + path + "\n";
+    for (std::filesystem::path& path : input) {
+        const auto it = version.find(path);
+        if (path.native().starts_with(PREFIX_DELETED)) {
+            path = path.native().substr(std::strlen(PREFIX_DELETED));
+            std::cout << "Deleted " << path.string() << '\n';
         } else if (it == version.end()) {
-            std::cout << "Created " + path + "\n";
+            std::cout << "Created " + path.string() + "\n";
         } else {
             object::info&                  info = it->second;
             const std::vector<std::string> base = io::content_lines(paths.object / info.id, 1, 1, error_message);

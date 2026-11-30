@@ -10,8 +10,8 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
         return;
     }
 
-    std::vector<std::string> ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
-    std::vector<std::string> ignore     = paths.resolve(ignore_raw, version_id, 0, 1);
+    std::vector<std::string>           ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
+    std::vector<std::filesystem::path> ignore     = paths.resolve(ignore_raw, version_id, 0, 1);
     CHECKERROR(error_message);
 
     std::unordered_set<std::string_view> ignore_set;
@@ -24,18 +24,14 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
     if (input_raw.empty())
         input_raw.push_back("/");
 
-    std::vector<std::string> input = paths.resolve(input_raw, version_id, 0, 1);
+    std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, 0, 1);
     CHECKERROR(error_message);
 
-    std::unordered_set<std::string_view> input_set;
-    input_set.reserve(input.size());
-    for (const std::string& entry : input)
-        input_set.insert(entry);
-
-    for (const std::string& entry : ignore)
+    std::unordered_set<std::filesystem::path> input_set(input.begin(), input.end());
+    for (const std::filesystem::path& entry : ignore)
         input_set.erase(entry);
 
-    std::erase_if(objects, [&input_set](const object::info& entry) { return !input_set.contains(entry.path.string()); });
+    std::erase_if(objects, [&input_set](const object::info& entry) { return !input_set.contains(entry.path); });
 
     std::vector<std::filesystem::path> remove_dir;
 

@@ -138,7 +138,7 @@ LvcConflictArray* operation::merge(
     std::unordered_map<std::filesystem::path, object::info> src_map;
     std::unordered_map<std::filesystem::path, object::info> common_map =
         common_id.empty() ? std::unordered_map<std::filesystem::path, object::info>{}
-                          : version::map_all_objects(dest_paths, common_id, {}, error_message);
+                          : version::map_all_objects(dest_paths, common_id, error_message);
     std::vector<std::filesystem::path> all_paths;
 
     {
