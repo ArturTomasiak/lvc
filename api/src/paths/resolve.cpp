@@ -125,8 +125,8 @@ static bool match(
 }
 
 static std::vector<std::filesystem::path> resolve_processed(
-    Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& version_id,
-    bool prefix_deleted, bool include_folders, char** error_message) {
+    Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& tree_id,
+    const TreeMap& tree_map, bool prefix_deleted, bool include_folders, char** error_message) {
     std::vector<std::filesystem::path>        result;
     std::unordered_set<std::filesystem::path> working_dir;
     bool                                      excluded_match;
@@ -135,7 +135,7 @@ static std::vector<std::filesystem::path> resolve_processed(
         return result;
 
     result.reserve(PREALLOCATE);
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, error_message);
+    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, tree_id, tree_map, error_message);
 
     try {
         std::filesystem::recursive_directory_iterator iterator(paths.root);
@@ -185,13 +185,14 @@ static std::vector<std::filesystem::path> resolve_processed(
     return result;
 }
 
-std::vector<std::filesystem::path>
-Paths::resolve(const std::vector<std::string>& inputs, const std::string version_id, bool prefix_deleted, bool include_folders) {
+std::vector<std::filesystem::path> Paths::resolve(
+    const std::vector<std::string>& inputs, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
+    bool include_folders) {
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
     included.reserve(inputs.size());
     excluded.reserve(inputs.size());
     process_input(inputs, included, excluded);
 
-    return resolve_processed(*this, included, excluded, version_id, prefix_deleted, include_folders, error_message);
+    return resolve_processed(*this, included, excluded, tree_id, tree_map, prefix_deleted, include_folders, error_message);
 }

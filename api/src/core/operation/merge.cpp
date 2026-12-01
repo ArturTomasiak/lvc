@@ -134,16 +134,27 @@ LvcConflictArray* operation::merge(
 
     const std::string merge_buffer = src_branch_name + '\n' + src_id + '\n' + common_id;
 
+    std::vector<std::string> src_content     = io::content_lines(src_paths.object / src_id, 1, 0, error_message);
+    std::string              src_tree_id     = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
+    TreeMap                  src_tree_map    = version::tree_content_map(src_paths, src_tree_id, error_message);
+    std::vector<std::string> dest_content    = io::content_lines(dest_paths.object / dest_id, 1, 0, error_message);
+    std::string              dest_tree_id    = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
+    TreeMap                  dest_tree_map   = version::tree_content_map(dest_paths, dest_tree_id, error_message);
+    std::vector<std::string> common_content  = io::content_lines(dest_paths.object / common_id, 1, 0, error_message);
+    std::string              common_tree_id  = common_content.empty() ? std::string{} : common_content[VERSION_ROOT_TREE];
+    TreeMap                  common_tree_map = version::tree_content_map(dest_paths, common_tree_id, error_message);
+
     std::unordered_map<std::filesystem::path, object::info> dest_map;
     std::unordered_map<std::filesystem::path, object::info> src_map;
     std::unordered_map<std::filesystem::path, object::info> common_map =
         common_id.empty() ? std::unordered_map<std::filesystem::path, object::info>{}
-                          : version::map_all_objects(dest_paths, common_id, error_message);
+                          : version::map_all_objects(dest_paths, common_tree_id, common_tree_map, error_message);
     std::vector<std::filesystem::path> all_paths;
 
     {
-        const std::vector<object::info> dest_objects = version::all_objects(dest_paths.object, dest_id, {}, error_message);
-        const std::vector<object::info> src_objects  = version::all_objects(src_paths.object, src_id, {}, error_message);
+        const std::vector<object::info> dest_objects =
+            version::all_objects(dest_paths.object, dest_tree_id, dest_tree_map, {}, error_message);
+        const std::vector<object::info> src_objects = version::all_objects(src_paths.object, src_tree_id, src_tree_map, {}, error_message);
 
         if (branch::changed_since_ver(dest_paths, dest_objects, error_message)) {
             error_message_creator("Unsaved changes. Create a new version before merging.", error_message);

@@ -5,7 +5,10 @@
 #include <lvc.hpp>
 #include <random>
 #include <unistd.h>
+#include <unordered_map>
 #include <vector>
+
+using TreeMap = std::unordered_map<std::string, std::vector<std::string>>;
 
 inline constexpr std::string foldername_branch = "branch";
 inline constexpr std::string foldername_local  = "local";
@@ -60,8 +63,9 @@ class Paths {
 
     Paths(const char* lvc_c_str, bool preallocate, char** error_message);
     ~Paths();
-    void                  move_pending(const Pending& entry);
-    std::filesystem::path get_tmp_file();
-    std::vector<std::filesystem::path>
-    resolve(const std::vector<std::string>& inputs, const std::string version_id, bool prefix_deleted, bool include_folders);
+    void                               move_pending(const Pending& entry);
+    std::filesystem::path              get_tmp_file();
+    std::vector<std::filesystem::path> resolve(
+        const std::vector<std::string>& inputs, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
+        bool include_folders);
 };

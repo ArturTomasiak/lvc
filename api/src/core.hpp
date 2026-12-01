@@ -9,6 +9,8 @@
 #include <lvc.hpp>
 #include <paths.hpp>
 
+using TreeMap = std::unordered_map<std::string, std::vector<std::string>>;
+
 namespace category {
     void             change(Paths& paths, std::string branch_name, const char* name, char** error_message);
     std::string      get(const std::string& pattern);
@@ -57,9 +59,11 @@ namespace version {
     std::unordered_set<std::string>
     all_ids(Paths& paths, const std::string& id, std::unordered_set<std::string_view> ignore, char** error_message);
     std::vector<object::info> all_objects(
-        const std::filesystem::path& object, const std::string& id, const std::unordered_set<std::string_view>& ignore,
-        char** error_message);
-    std::unordered_map<std::filesystem::path, object::info> map_all_objects(Paths& paths, const std::string& id, char** error_message);
+        const std::filesystem::path& object, const std::string& tree_id, const TreeMap& tree_map,
+        const std::unordered_set<std::string_view>& ignore, char** error_message);
+    std::unordered_map<std::filesystem::path, object::info>
+            map_all_objects(Paths& paths, const std::string& root_tree, const TreeMap& tree_map, char** error_message);
+    TreeMap tree_content_map(Paths& paths, const std::string& root_tree, char** error_message);
 }
 
 namespace branch {
