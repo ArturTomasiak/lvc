@@ -123,6 +123,7 @@ LVC_API void     lvc_run_tests(char** error_message) LVC_NOEXCEPT;
 #define TYPE_BLOB    "blob"
 #define TYPE_PREPARE "prepare"
 #define TYPE_BRANCH  "branch"
+#define TREE_CACHE_SEPARATOR "4"
 
 // prefixes
 

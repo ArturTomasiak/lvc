@@ -82,7 +82,7 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
     }
 
     object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
-    tree_cache += id + "\n\0\n" + tree_content + "\n\0\n";
+    tree_cache += id + tree_content + '\n' + std::string{TREE_CACHE_SEPARATOR} + '\n';
     return id;
 }
 
@@ -323,7 +323,7 @@ void version::create_tmp(
         return;
     }
 
-    std::string new_root_id = build(paths, paths.object, {}, status, {}, error_message);
+    std::string new_root_id = build(paths, object_dir, {}, status, {}, error_message);
 
     const std::string nl     = "\n";
     std::string       buffer = new_root_id + nl + "tmp snapshot" + nl + "lvc";
