@@ -157,8 +157,7 @@ static std::string build(
     if (!tree_id.empty())
         tree_from_version(object_dir, tree_relation, tree_id, {}, tree_map, error_message);
 
-    for (std::string relative_str : status) {
-        const std::filesystem::path relative{relative_str};
+    for (const std::filesystem::path& relative : status) {
         const std::filesystem::path path = working_dir / relative;
 
         const std::filesystem::file_status file_status = std::filesystem::status(path);
@@ -255,10 +254,9 @@ void version::create(
     }
 
     std::string       buffer = build(paths.object, paths.root, tree_id, input, tree_map, error_message);
-    const std::string nl     = "\n";
-    buffer += nl + message + nl + author;
+    buffer += "\n" + message + "\n" + author;
     if (!merge_buffer.empty()) {
-        buffer += nl + merge_buffer;
+        buffer += "\n" + merge_buffer;
     }
 
     const Pending pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = branch};
