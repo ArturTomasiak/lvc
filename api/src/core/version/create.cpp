@@ -60,7 +60,8 @@ static void rem_object(const std::filesystem::path& filename, Tree& tree) {
     }
 }
 
-static std::string tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, char** error_message) {
+static std::string
+tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache, char** error_message) {
     std::string tree_content;
     std::string type;
     std::string id;
@@ -68,7 +69,7 @@ static std::string tree_builder(TreeRelation& relation, const std::filesystem::p
 
     type = TYPE_TREE;
     for (TreeRelation& child : relation.children) {
-        id   = tree_builder(child, object_dir, error_message);
+        id   = tree_builder(child, object_dir, tree_cache, error_message);
         name = child.tree.relative.filename();
         tree_content += type + " " + id + " " + name + "\n";
     }
@@ -81,13 +82,19 @@ static std::string tree_builder(TreeRelation& relation, const std::filesystem::p
     }
 
     object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
+    tree_cache += id + "\n\0\n" + tree_content + "\n\0\n";
     return id;
 }
 
 static void tree_from_version(
     const std::filesystem::path& object_dir, TreeRelation& tree_relation, const std::string& tree_id, std::filesystem::path current,
     const TreeMap& tree_map, char** error_message) {
-    std::vector<std::string> tree_content = tree_map.find(tree_id)->second;
+    const auto it = tree_map.find(tree_id);
+    if (it == tree_map.end()) {
+        error_message_creator("Missing tree: " + tree_id, error_message);
+        return;
+    }
+    std::vector<std::string> tree_content = it->second;
     tree_relation.tree.relative           = current;
     for (size_t i = 1; i < tree_content.size(); ++i) {
         std::string   line = tree_content[i];
@@ -150,15 +157,15 @@ remove_subtree(TreeRelation& tree_relation, const std::filesystem::path& relativ
 }
 
 static std::string build(
-    const std::filesystem::path& object_dir, const std::filesystem::path& working_dir, const std::string& tree_id,
-    const std::vector<std::filesystem::path>& status, const TreeMap& tree_map, char** error_message) {
+    Paths& paths, const std::filesystem::path& object_dir, const std::string& tree_id, const std::vector<std::filesystem::path>& status,
+    const TreeMap& tree_map, char** error_message) {
     TreeRelation tree_relation = tree_relation_create({}, {});
 
     if (!tree_id.empty())
         tree_from_version(object_dir, tree_relation, tree_id, {}, tree_map, error_message);
 
     for (const std::filesystem::path& relative : status) {
-        const std::filesystem::path path = working_dir / relative;
+        const std::filesystem::path path = paths.root / relative;
 
         const std::filesystem::file_status file_status = std::filesystem::status(path);
         if (file_status.type() == std::filesystem::file_type::directory) {
@@ -176,7 +183,12 @@ static std::string build(
         }
     }
 
-    return tree_builder(tree_relation, object_dir, error_message);
+    std::string tree_cache;
+    std::string out     = tree_builder(tree_relation, object_dir, tree_cache, error_message);
+    Pending     pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = object_dir / (out + postfix_tree_cache)};
+    io::file(pending.src, std::ios::binary | std::ios::trunc, tree_cache.data(), tree_cache.size(), 0, error_message);
+    paths.move_pending(pending);
+    return out;
 }
 
 static std::vector<std::filesystem::path> process_input(
@@ -253,12 +265,11 @@ void version::create(
         return;
     }
 
-    std::string       buffer = build(paths.object, paths.root, tree_id, input, tree_map, error_message);
+    std::string buffer = build(paths, paths.object, tree_id, input, tree_map, error_message);
     buffer += "\n" + message + "\n" + author;
     if (!merge_buffer.empty()) {
         buffer += "\n" + merge_buffer;
     }
-
     const Pending pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = branch};
 
     std::string new_version;
@@ -312,7 +323,7 @@ void version::create_tmp(
         return;
     }
 
-    std::string new_root_id = build(object_dir, paths.root, {}, status, {}, error_message);
+    std::string new_root_id = build(paths, paths.object, {}, status, {}, error_message);
 
     const std::string nl     = "\n";
     std::string       buffer = new_root_id + nl + "tmp snapshot" + nl + "lvc";
