@@ -82,7 +82,7 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
     }
 
     object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
-    tree_cache += id + tree_content + '\n' + std::string{TREE_CACHE_SEPARATOR} + '\n';
+    tree_cache += id + '\n' + tree_content + std::string{TREE_CACHE_SEPARATOR} + '\n';
     return id;
 }
 
