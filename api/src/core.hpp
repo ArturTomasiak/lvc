@@ -63,7 +63,7 @@ namespace version {
         const std::unordered_set<std::string_view>& ignore, char** error_message);
     std::unordered_map<std::filesystem::path, object::info>
             map_all_objects(Paths& paths, const std::string& root_tree, const TreeMap& tree_map, char** error_message);
-    TreeMap tree_content_map(Paths& paths, const std::string& root_tree, char** error_message);
+    TreeMap tree_content_map(const std::filesystem::path& object, const std::string& root_tree, char** error_message);
 }
 
 namespace branch {

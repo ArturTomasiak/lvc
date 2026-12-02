@@ -136,13 +136,13 @@ LvcConflictArray* operation::merge(
 
     std::vector<std::string> src_content     = io::content_lines(src_paths.object / src_id, 1, 0, error_message);
     std::string              src_tree_id     = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
-    TreeMap                  src_tree_map    = version::tree_content_map(src_paths, src_tree_id, error_message);
+    TreeMap                  src_tree_map    = version::tree_content_map(src_paths.object, src_tree_id, error_message);
     std::vector<std::string> dest_content    = io::content_lines(dest_paths.object / dest_id, 1, 0, error_message);
     std::string              dest_tree_id    = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
-    TreeMap                  dest_tree_map   = version::tree_content_map(dest_paths, dest_tree_id, error_message);
+    TreeMap                  dest_tree_map   = version::tree_content_map(dest_paths.object, dest_tree_id, error_message);
     std::vector<std::string> common_content  = io::content_lines(dest_paths.object / common_id, 1, 0, error_message);
     std::string              common_tree_id  = common_content.empty() ? std::string{} : common_content[VERSION_ROOT_TREE];
-    TreeMap                  common_tree_map = version::tree_content_map(dest_paths, common_tree_id, error_message);
+    TreeMap                  common_tree_map = version::tree_content_map(dest_paths.object, common_tree_id, error_message);
 
     std::unordered_map<std::filesystem::path, object::info> dest_map;
     std::unordered_map<std::filesystem::path, object::info> src_map;

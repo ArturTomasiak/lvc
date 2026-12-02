@@ -8,7 +8,7 @@ std::vector<std::string> version::checkout(Paths& paths, char** error_message) {
 
     const std::vector<std::string> version_content = io::content_lines(paths.object / version, 1, 0, error_message);
     const std::string              tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
-    TreeMap                        tree_map        = version::tree_content_map(paths, tree_id, error_message);
+    TreeMap                        tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
     std::unordered_map<std::filesystem::path, object::info> version_map = version::map_all_objects(paths, tree_id, tree_map, error_message);
     std::vector<object::info>                               working_dir = branch::all_objects(paths, error_message);
     const std::vector<std::filesystem::path>                ignore =

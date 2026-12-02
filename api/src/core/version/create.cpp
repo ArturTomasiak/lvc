@@ -229,7 +229,7 @@ void version::create(
     const std::string                        version_id      = branch_content.size() <= 1 ? std::string{} : branch_content[1];
     const std::vector<std::string>           version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
     const std::string                        tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
-    TreeMap                                  tree_map        = version::tree_content_map(paths, tree_id, error_message);
+    TreeMap                                  tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
     const std::string                        category        = category::get(branch_content[0]);
     const std::vector<std::filesystem::path> input           = process_input(paths, input_raw, tree_id, tree_map, error_message);
     const std::filesystem::path              local           = paths.local / branch_name;
