@@ -2,7 +2,7 @@
 
 static void get_all_paths(
     const std::filesystem::path& object_folder, std::vector<object::info>& out, const std::string& tree_id, const TreeMap& tree_map,
-    const std::filesystem::path current, const std::unordered_set<std::string_view>& ignore, char** error_message) {
+    const std::filesystem::path& current, const std::unordered_set<std::string_view>& ignore, char** error_message) {
     std::vector<std::string> content = tree_map.find(tree_id)->second;
     for (size_t i = 1; i < content.size(); i++) {
         object::info       object;
@@ -38,7 +38,7 @@ std::vector<object::info> version::all_objects(
 }
 
 static void map_get_all_paths(
-    const std::filesystem::path& object_folder, std::unordered_map<std::filesystem::path, object::info>& out, const std::string tree_id,
+    const std::filesystem::path& object_folder, std::unordered_map<std::filesystem::path, object::info>& out, const std::string& tree_id,
     const std::filesystem::path& current, const TreeMap& tree_map, char** error_message) {
     std::vector<std::string> content = tree_map.find(tree_id)->second;
     for (size_t i = 1; i < content.size(); i++) {
