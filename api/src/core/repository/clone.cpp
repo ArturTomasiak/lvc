@@ -51,9 +51,9 @@ static void clone_local(Paths& paths, std::filesystem::path path, bool clone_ver
     }
 
     if (!version.empty()) {
-        const std::vector<std::string>  version_content = io::content_lines(paths.object / version, 1, 0, error_message);
+        const std::vector<std::string>  version_content = io::content_lines(their_paths.object / version, 1, 0, error_message);
         const std::string               tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
-        TreeMap                         tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
+        TreeMap                         tree_map        = version::tree_content_map(their_paths.object, tree_id, error_message);
         const std::vector<object::info> objects         = version::all_objects(their_paths.object, tree_id, tree_map, {}, error_message);
         for (const object::info& object : objects) {
             const std::filesystem::path path = paths.root / object.path;
