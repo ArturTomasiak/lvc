@@ -19,9 +19,9 @@ struct Paths;
     if (*error_message) [[unlikely]]                                                                                                       \
     return __VA_ARGS__
 
-void  sha256(const char* in, uint64_t in_len, char out[65]);
-char* deflate(const char* in, size_t in_len, size_t& out_len);
-char* inflate(const std::string& in, size_t& out_len);
+void sha256(const char* in, uint64_t in_len, char out[65]);
+bool deflate(std::ostream& file, char* data, size_t size);
+bool inflate(std::istream& file, std::string& output);
 
 void insert_pattern(std::string& dest, const std::string& type, const char* category);
 

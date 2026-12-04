@@ -1,65 +1,81 @@
+#include <algorithm>
+#include <charconv>
 #include <helper.hpp>
+#include <limits>
 #include <zlib.h>
 
-char* deflate(const char* in, size_t in_len, size_t& out_len) {
-    if (!in || !in_len)
-        return 0;
-    out_len = compressBound_z(in_len);
-    if (out_len == (size_t)-1)
-        return 0; // overflow
-    char* out = static_cast<char*>(malloc(out_len));
-    if (!out)
-        return 0;
-    size_t result = compress2_z((Bytef*)out, &out_len, (const Bytef*)in, in_len, Z_BEST_SPEED);
-    if (result != Z_OK) {
-        free(out);
-        return 0;
+constexpr uint32_t chunk_size = 32 * 1024;
+
+struct Compressor {
+    z_stream stream{};
+    int32_t  status = deflateInit(&stream, Z_BEST_SPEED);
+
+    ~Compressor() {
+        if (status == Z_OK)
+            deflateEnd(&stream);
     }
-    return out;
+};
+
+struct Inflater {
+    z_stream stream{};
+    int      status = inflateInit(&stream);
+
+    ~Inflater() {
+        if (status == Z_OK)
+            inflateEnd(&stream);
+    }
+};
+
+bool deflate(std::ostream& file, char* data, size_t size) {
+    thread_local Compressor compressor;
+    z_stream&               stream = compressor.stream;
+    if (compressor.status != Z_OK || deflateReset(&stream) != Z_OK)
+        return false;
+
+    Bytef chunk[chunk_size];
+    while (true) {
+        if (!stream.avail_in && size) {
+            const uInt count = std::min<size_t>(size, std::numeric_limits<uInt>::max());
+            stream.next_in   = reinterpret_cast<Bytef*>(data);
+            stream.avail_in  = count;
+            data += count;
+            size -= count;
+        }
+        stream.next_out      = chunk;
+        stream.avail_out     = sizeof(chunk);
+        const int32_t status = deflate(&stream, size ? Z_NO_FLUSH : Z_FINISH);
+        if (status != Z_OK && status != Z_STREAM_END)
+            return false;
+        file.write(reinterpret_cast<const char*>(chunk), sizeof(chunk) - stream.avail_out);
+        if (!file || status == Z_STREAM_END)
+            return static_cast<bool>(file);
+    }
 }
 
-char* inflate(const std::string& in, size_t& out_len) {
-    const char* in_c   = in.data();
-    size_t      in_len = in.size();
+bool inflate(std::istream& file, std::string& output) {
+    Inflater inflater;
+    if (inflater.status != Z_OK)
+        return false;
 
-    // probe is just to extract the pattern
-    constexpr uint8_t probe_capacity = 40;
-    char              probe[probe_capacity];
-    size_t            probe_bytes_written  = probe_capacity;
-    size_t            probe_bytes_consumed = in_len;
+    z_stream& stream = inflater.stream;
+    Bytef     input[chunk_size];
+    char      decoded[chunk_size];
+    int32_t   status;
 
-    int result = uncompress2_z((Bytef*)probe, &probe_bytes_written, (Bytef*)in_c, &probe_bytes_consumed);
-
-    if (result != Z_OK && result != Z_BUF_ERROR) [[unlikely]]
-        return 0;
-
-    const char* newline     = (const char*)std::memchr(probe, '\n', probe_bytes_written);
-    const char* first_space = (const char*)std::memchr(probe, ' ', probe_bytes_written);
-    if (!newline || !first_space) [[unlikely]]
-        return 0;
-    const char* second_space = (const char*)std::memchr(first_space + 1, ' ', probe_bytes_written);
-    if (!second_space) [[unlikely]]
-        return 0;
-    uint8_t pattern_len = (uint8_t)(newline - probe);
-    out_len             = 0;
-    first_space++;
-    while (first_space != second_space) {
-        out_len *= 10;
-        out_len += (size_t)(*first_space - '0');
-        first_space++;
-    }
-
-    out_len += pattern_len;
-    out_len++; // \n
-    char* out = static_cast<char*>(malloc(out_len));
-
-    if (!out) [[unlikely]]
-        return 0;
-
-    result = uncompress2_z((Bytef*)out, &out_len, (Bytef*)in_c, &in_len);
-
-    if (result != Z_OK && result != Z_BUF_ERROR) [[unlikely]]
-        return 0;
-
-    return out;
+    do {
+        if (!stream.avail_in) {
+            file.read(reinterpret_cast<char*>(input), sizeof(input));
+            if (file.bad() || !file.gcount())
+                return false;
+            stream.next_in  = input;
+            stream.avail_in = static_cast<uInt>(file.gcount());
+        }
+        stream.next_out  = reinterpret_cast<Bytef*>(decoded);
+        stream.avail_out = sizeof(decoded);
+        status           = inflate(&stream, Z_NO_FLUSH);
+        if (status != Z_OK && status != Z_STREAM_END)
+            return false;
+        output.append(decoded, sizeof(decoded) - stream.avail_out);
+    } while (status != Z_STREAM_END);
+    return true;
 }

@@ -19,10 +19,10 @@ void io::file(
     }
 
     if (compress) {
-        size_t deflated_length;
-        char*  deflated = deflate(content, length, deflated_length);
-        file.write(deflated, deflated_length);
-        free(deflated);
+        if (!deflate(file, const_cast<char*>(content), length)) {
+            error_message_creator("Failed to write compressed file " + path.string(), error_message);
+            return;
+        }
     } else
         file.write(content, length);
 
@@ -39,33 +39,32 @@ std::string io::content(const std::filesystem::path& path, bool decompress, bool
     if (!file)
         return std::string();
 
-    std::ostringstream buffer;
-    buffer << file.rdbuf();
-
-    if (!file.eof() && file.fail())
-        return std::string();
-
+    std::string result;
     if (decompress) {
-        size_t inflated_len;
-        char*  inflated = inflate(buffer.str(), inflated_len);
-        char*  original = inflated;
-        if (inflated == 0)
-            return std::string();
-        if (ignore_pattern) {
-            const char* newline = (const char*)memchr(inflated, '\n', inflated_len);
-            if (newline) {
-                const size_t skipped = newline - inflated + 1;
-                inflated += skipped;
-                inflated_len -= skipped;
-            } else {
-                error_message_creator("Decompressed file has no header: " + path.string(), error_message);
-            }
+        if (!inflate(file, result)) {
+            error_message_creator("Could not decompress file " + path.string(), error_message);
+            return {};
         }
-        std::string out = std::string(inflated, inflated_len);
-        free(original);
-        return out;
+        if (ignore_pattern) {
+            const size_t newline = result.find('\n');
+            result.erase(0, newline + 1);
+        }
+    } else {
+        const ptrdiff_t available = file.rdbuf()->in_avail();
+        if (available > 0) {
+            result.resize(static_cast<size_t>(available));
+            file.read(result.data(), available);
+            result.resize(static_cast<size_t>(file.gcount()));
+        }
+        char chunk[16384];
+        while (file && file.peek() != std::char_traits<char>::eof()) {
+            file.read(chunk, sizeof(chunk));
+            result.append(chunk, static_cast<size_t>(file.gcount()));
+        }
+        if (file.bad())
+            return {};
     }
-    return buffer.str();
+    return result;
 }
 
 std::vector<std::string> io::stream_to_lines(std::istream& stream) {
