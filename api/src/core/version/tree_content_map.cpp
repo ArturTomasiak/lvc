@@ -13,8 +13,7 @@ TreeMap version::tree_content_map(const std::filesystem::path& object, const std
         std::string              id;
         std::vector<std::string> content;
 
-        std::getline(stream, line);
-        id = line;
+        std::getline(stream, id);
 
         while (std::getline(stream, line) && line != TREE_CACHE_SEPARATOR)
             content.push_back(line);
