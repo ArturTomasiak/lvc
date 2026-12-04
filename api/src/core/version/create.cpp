@@ -64,14 +64,23 @@ static std::string
 tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache, char** error_message) {
     std::string tree_content;
 
-    std::string type = TYPE_TREE;
-    for (TreeRelation& child : relation.children)
-        tree_content +=
-            type + " " + tree_builder(child, object_dir, tree_cache, error_message) + " " + child.tree.relative.filename().string() + "\n";
+    for (TreeRelation& child : relation.children) {
+        tree_content += TYPE_TREE;
+        tree_content += " ";
+        tree_content += tree_builder(child, object_dir, tree_cache, error_message);
+        tree_content += " ";
+        tree_content += child.tree.relative.filename();
+        tree_content += "\n";
+    }
 
-    type = TYPE_BLOB;
-    for (VersionObject& object : relation.tree.objects)
-        tree_content += type + " " + object.id + " " + object.name + "\n";
+    for (VersionObject& object : relation.tree.objects) {
+        tree_content += TYPE_BLOB;
+        tree_content += " ";
+        tree_content += object.id;
+        tree_content += " ";
+        tree_content += object.name;
+        tree_content += "\n";
+    }
 
     std::string id;
     object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
