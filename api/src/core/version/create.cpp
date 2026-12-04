@@ -63,31 +63,24 @@ static void rem_object(const std::filesystem::path& filename, Tree& tree) {
 static std::string
 tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache, char** error_message) {
     std::string tree_content;
-    std::string type;
-    std::string id;
-    std::string name;
 
-    type = TYPE_TREE;
-    for (TreeRelation& child : relation.children) {
-        id   = tree_builder(child, object_dir, tree_cache, error_message);
-        name = child.tree.relative.filename();
-        tree_content += type + " " + id + " " + name + "\n";
-    }
+    std::string type = TYPE_TREE;
+    for (TreeRelation& child : relation.children)
+        tree_content +=
+            type + " " + tree_builder(child, object_dir, tree_cache, error_message) + " " + child.tree.relative.filename().string() + "\n";
 
     type = TYPE_BLOB;
-    for (VersionObject& object : relation.tree.objects) {
-        id   = object.id;
-        name = object.name;
-        tree_content += type + " " + id + " " + name + "\n";
-    }
+    for (VersionObject& object : relation.tree.objects)
+        tree_content += type + " " + object.id + " " + object.name + "\n";
 
+    std::string id;
     object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
     tree_cache += id + '\n' + tree_content + std::string{TREE_CACHE_SEPARATOR} + '\n';
     return id;
 }
 
 static void tree_from_version(
-    const std::filesystem::path& object_dir, TreeRelation& tree_relation, const std::string& tree_id, std::filesystem::path current,
+    const std::filesystem::path& object_dir, TreeRelation& tree_relation, const std::string& tree_id, const std::filesystem::path& current,
     const TreeMap& tree_map, char** error_message) {
     const auto it = tree_map.find(tree_id);
     if (it == tree_map.end()) {

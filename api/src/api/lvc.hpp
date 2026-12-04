@@ -118,11 +118,11 @@ LVC_API void     lvc_run_tests(char** error_message) LVC_NOEXCEPT;
 #define VERSION_BRANCH_TO   6
 
 // type string defines
-#define TYPE_VERSION "version"
-#define TYPE_TREE    "tree"
-#define TYPE_BLOB    "blob"
-#define TYPE_PREPARE "prepare"
-#define TYPE_BRANCH  "branch"
+#define TYPE_VERSION         "version"
+#define TYPE_TREE            "tree"
+#define TYPE_BLOB            "blob"
+#define TYPE_PREPARE         "prepare"
+#define TYPE_BRANCH          "branch"
 #define TREE_CACHE_SEPARATOR "4"
 
 // prefixes
