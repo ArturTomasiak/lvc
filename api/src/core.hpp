@@ -32,6 +32,7 @@ namespace object {
     struct info {
         object::type          type;
         std::string           id;
+        std::string           stamp;
         std::filesystem::path path;
     };
 

@@ -14,7 +14,7 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
     const std::string                  tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
     TreeMap                            tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
     std::vector<std::string>           ignore_raw      = io::content_lines(paths.ignore, 0, 0, error_message);
-    std::vector<std::filesystem::path> ignore          = paths.resolve(ignore_raw, tree_id, tree_map, 0, 1);
+    std::vector<std::filesystem::path> ignore          = paths.resolve(ignore_raw, tree_id, tree_map, 0, 1, 0);
     CHECKERROR(error_message);
 
     std::unordered_set<std::string_view> ignore_set;
@@ -27,7 +27,7 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
     if (input_raw.empty())
         input_raw.push_back("/");
 
-    std::vector<std::filesystem::path> input = paths.resolve(input_raw, tree_id, tree_map, 0, 1);
+    std::vector<std::filesystem::path> input = paths.resolve(input_raw, tree_id, tree_map, 0, 1, 0);
     CHECKERROR(error_message);
 
     std::unordered_set<std::filesystem::path> input_set(input.begin(), input.end());

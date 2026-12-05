@@ -8,16 +8,16 @@ static void insert_id(
         object::info       object;
         const std::string& line = content[i];
 
-        size_t      position = line.find(' ');
-        std::string type     = line.substr(0, position);
+        const size_t first  = line.find(' ');
+        const size_t second = line.find(' ', first + 1);
+        const size_t third  = line.find(' ', second + 1);
+
+        std::string_view  type(line.data(), first);
+        const std::string name = line.substr(second + 1, third - second - 1);
 
         object.type = type == TYPE_TREE ? object::type::tree : object::type::blob;
-
-        object.id        = line.substr(position + 1);
-        position         = object.id.find(' ');
-        std::string name = object.id.substr(position + 1);
-        object.id        = object.id.substr(0, position);
-        object.path      = current / name;
+        object.id.assign(line, first + 1, second - first - 1);
+        object.path = current / name;
 
         if (object.type == object::type::tree)
             insert_id(object_folder, out, object.id, object.path, ignore, error_message);

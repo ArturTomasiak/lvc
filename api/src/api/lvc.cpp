@@ -137,7 +137,7 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
     for (size_t i = 2; i < argc; i++)
         raw_input.push_back(argv[i]);
 
-    std::vector<std::filesystem::path> input = paths.resolve(raw_input, tree_id, tree_map, 1, 0);
+    std::vector<std::filesystem::path> input = paths.resolve(raw_input, tree_id, tree_map, 1, 0, 0);
 
     for (std::filesystem::path& path : input) {
         const auto it = version.find(path);

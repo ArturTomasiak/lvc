@@ -1,6 +1,8 @@
 #pragma once
+#include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <lvc.hpp>
 #include <vector>
@@ -33,6 +35,10 @@ namespace io {
     std::string              content(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message);
     std::vector<std::string> content_lines(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message);
     std::vector<std::string> stream_to_lines(std::istream& stream);
+}
+
+inline std::string lvc_stamp(const std::filesystem::file_time_type& time) {
+    return std::format("{:%d-%m-%y-%H-%M-%S}", floor<std::chrono::seconds>(clock_cast<std::chrono::system_clock>(time)));
 }
 
 inline bool valid_name(std::string_view name) {

@@ -10,6 +10,7 @@ struct VersionObject {
     std::string type;
     std::string id;
     std::string name;
+    std::string stamp;
 };
 
 struct Tree {
@@ -20,12 +21,13 @@ struct Tree {
 
 struct TreeRelation {
     std::string               name;
+    std::string               stamp;
     Tree                      tree;
     std::vector<TreeRelation> children;
 };
 
-static TreeRelation tree_relation_create(const std::string& name, const std::filesystem::path& relative) {
-    TreeRelation tree_relation{.name = name, .tree = {.relative = relative}};
+static TreeRelation tree_relation_create(const std::string& name, const std::string& stamp, const std::filesystem::path& relative) {
+    TreeRelation tree_relation{.name = name, .stamp = stamp, .tree = {.relative = relative}};
     tree_relation.children.reserve(PREALLOCATE_SMALL);
     tree_relation.tree.objects.reserve(PREALLOCATE_SMALL);
     tree_relation.tree.objects_map.reserve(PREALLOCATE_SMALL);
@@ -44,6 +46,7 @@ static void add_object(const std::filesystem::path& path, const std::filesystem:
     }
     object->name       = filename;
     object->type       = TYPE_BLOB;
+    object->stamp      = lvc_stamp(std::filesystem::last_write_time(path));
     std::string buffer = io::content(path, 0, 0, error_message);
     object::create(object_dir, TYPE_BLOB, buffer, object->id, error_message);
 }
@@ -70,6 +73,8 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
         tree_content += tree_builder(child, object_dir, tree_cache, error_message);
         tree_content += " ";
         tree_content += child.tree.relative.filename();
+        tree_content += " ";
+        tree_content += child.stamp;
         tree_content += "\n";
     }
 
@@ -79,6 +84,8 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
         tree_content += object.id;
         tree_content += " ";
         tree_content += object.name;
+        tree_content += " ";
+        tree_content += object.stamp;
         tree_content += "\n";
     }
 
@@ -104,14 +111,16 @@ static void tree_from_version(
 
         const size_t first  = line.find(' ');
         const size_t second = line.find(' ', first + 1);
+        const size_t third  = line.find(' ', second + 1);
 
         object.type.assign(line, 0, first);
         object.id.assign(line, first + 1, second - first - 1);
-        object.name.assign(line, second + 1);
+        object.name.assign(line, second + 1, third - second - 1);
+        object.stamp.assign(line, third + 1);
 
         if (object.type == TYPE_TREE) { // tree objects are inserted in tree_builder
             tree_from_version(
-                object_dir, tree_relation.children.emplace_back(tree_relation_create(object.name, current)), object.id,
+                object_dir, tree_relation.children.emplace_back(tree_relation_create(object.name, object.stamp, current)), object.id,
                 current / object.name, tree_map, error_message);
         } else {
             tree_relation.tree.objects_map.insert({object.name, tree_relation.tree.objects.size()});
@@ -130,7 +139,8 @@ static TreeRelation& ensure_tree(TreeRelation& root, const std::filesystem::path
 
         if (child == children.end()) {
             rem_object(name, parent->tree);
-            parent = &children.emplace_back(tree_relation_create(name, parent->tree.relative / *it));
+            parent = &children.emplace_back(
+                tree_relation_create(name, lvc_stamp(std::filesystem::file_time_type::clock::now()), parent->tree.relative / *it));
         } else {
             parent = &*child;
         }
@@ -161,7 +171,7 @@ remove_subtree(TreeRelation& tree_relation, const std::filesystem::path& relativ
 static std::string build(
     Paths& paths, const std::filesystem::path& object_dir, const std::string& tree_id, const std::vector<std::filesystem::path>& status,
     const TreeMap& tree_map, char** error_message) {
-    TreeRelation tree_relation = tree_relation_create({}, {});
+    TreeRelation tree_relation = tree_relation_create({}, lvc_stamp(std::filesystem::file_time_type::clock::now()), {});
 
     if (!tree_id.empty())
         tree_from_version(object_dir, tree_relation, tree_id, {}, tree_map, error_message);
@@ -195,11 +205,11 @@ static std::string build(
 
 static std::vector<std::filesystem::path> process_input(
     Paths& paths, const std::vector<std::string>& input_raw, const std::string& tree_id, const TreeMap& tree_map, char** error_message) {
-    std::vector<std::filesystem::path> input = paths.resolve(input_raw, tree_id, tree_map, 0, 1);
+    std::vector<std::filesystem::path> input = paths.resolve(input_raw, tree_id, tree_map, 0, 1, 1);
 
     if (std::filesystem::exists(paths.ignore)) {
         const std::vector<std::filesystem::path> ignore =
-            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), tree_id, tree_map, 0, 1);
+            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), tree_id, tree_map, 0, 1, 1);
 
         const std::unordered_set<std::filesystem::path> ignore_entries(ignore.begin(), ignore.end());
         std::erase_if(input, [&ignore_entries](const std::filesystem::path& entry) { return ignore_entries.contains(entry); });

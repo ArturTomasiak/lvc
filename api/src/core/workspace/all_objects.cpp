@@ -16,8 +16,9 @@ std::vector<object::info> branch::all_objects(Paths& paths, char** error_message
             }
 
             object::info object;
-            object.path = entry.path().lexically_relative(paths.root);
-            object.type = std::filesystem::is_regular_file(entry.path()) ? object::type::blob : object::type::tree;
+            object.path  = entry.path().lexically_relative(paths.root);
+            object.type  = std::filesystem::is_regular_file(entry.path()) ? object::type::blob : object::type::tree;
+            object.stamp = lvc_stamp(entry.last_write_time());
 
             if (object.type == object::type::blob) {
                 std::string buffer = io::content(entry.path(), 0, 0, error_message);
