@@ -13,7 +13,7 @@ static void insert_id(
         const size_t third  = line.find(' ', second + 1);
 
         std::string_view  type(line.data(), first);
-        const std::string name = line.substr(second + 1, third - second - 1);
+        const std::string name = line.substr(third + 1);
 
         object.type = type == TYPE_TREE ? object::type::tree : object::type::blob;
         object.id.assign(line, first + 1, second - first - 1);

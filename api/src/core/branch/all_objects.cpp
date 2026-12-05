@@ -21,6 +21,8 @@ std::vector<object::info> branch::all_objects(Paths& paths, char** error_message
             object.stamp = lvc_stamp(entry.last_write_time());
 
             if (object.type == object::type::blob) {
+                object.stamp = lvc_stamp(entry.last_write_time());
+
                 std::string buffer = io::content(entry.path(), 0, 0, error_message);
                 insert_pattern(buffer, TYPE_BLOB, nullptr);
 

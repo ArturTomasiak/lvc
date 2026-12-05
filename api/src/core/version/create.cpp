@@ -72,9 +72,9 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
         tree_content += " ";
         tree_content += tree_builder(child, object_dir, tree_cache, error_message);
         tree_content += " ";
-        tree_content += child.tree.relative.filename();
-        tree_content += " ";
         tree_content += child.stamp;
+        tree_content += " ";
+        tree_content += child.tree.relative.filename();
         tree_content += "\n";
     }
 
@@ -83,9 +83,9 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
         tree_content += " ";
         tree_content += object.id;
         tree_content += " ";
-        tree_content += object.name;
-        tree_content += " ";
         tree_content += object.stamp;
+        tree_content += " ";
+        tree_content += object.name;
         tree_content += "\n";
     }
 
@@ -115,8 +115,8 @@ static void tree_from_version(
 
         object.type.assign(line, 0, first);
         object.id.assign(line, first + 1, second - first - 1);
-        object.name.assign(line, second + 1, third - second - 1);
-        object.stamp.assign(line, third + 1);
+        object.stamp.assign(line, second + 1, third - second - 1);
+        object.name.assign(line, third + 1);
 
         if (object.type == TYPE_TREE) { // tree objects are inserted in tree_builder
             tree_from_version(

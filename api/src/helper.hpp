@@ -38,7 +38,9 @@ namespace io {
 }
 
 inline std::string lvc_stamp(const std::filesystem::file_time_type& time) {
-    return std::format("{:%d-%m-%y-%H-%M-%S}", floor<std::chrono::seconds>(clock_cast<std::chrono::system_clock>(time)));
+    const auto ns  = std::chrono::floor<std::chrono::nanoseconds>(clock_cast<std::chrono::system_clock>(time));
+    const auto sec = floor<std::chrono::seconds>(ns);
+    return std::format("{:%d-%m-%y-%H-%M-%S},{:09}", sec, (ns - sec).count());
 }
 
 inline bool valid_name(std::string_view name) {

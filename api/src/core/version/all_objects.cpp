@@ -17,12 +17,12 @@ static void get_all_paths(
         const size_t third  = line.find(' ', second + 1);
 
         std::string_view  type(line.data(), first);
-        const std::string name = line.substr(second + 1, third - second - 1);
+        const std::string name = line.substr(third + 1);
 
         object.type = type == TYPE_TREE ? object::type::tree : object::type::blob;
         object.id.assign(line, first + 1, second - first - 1);
         object.path = current / name;
-        object.stamp.assign(line, third + 1);
+        object.stamp.assign(line, second + 1, third - second - 1);
 
         if (valid_name(name) == false)
             error_message_creator("Invalid " + std::string(type) + " name: " + name + "\nSuspected tampering within .lvc", error_message);
@@ -63,12 +63,12 @@ static void map_get_all_paths(
         const size_t       third  = line.find(' ', second + 1);
 
         std::string_view  type(line.data(), first);
-        const std::string name = line.substr(second + 1, third - second - 1);
+        const std::string name = line.substr(third + 1);
 
         object.type = type == TYPE_TREE ? object::type::tree : object::type::blob;
         object.id.assign(line, first + 1, second - first - 1);
         object.path = current / name;
-        object.stamp.assign(line, third + 1);
+        object.stamp.assign(line, second + 1, third - second - 1);
 
         if (valid_name(name) == false)
             error_message_creator("Invalid " + std::string(type) + " name: " + name + "\nSuspected tampering within .lvc", error_message);
