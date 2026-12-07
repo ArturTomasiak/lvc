@@ -48,15 +48,13 @@ static void add_object(
     object->name       = filename;
     object->type       = TYPE_BLOB;
     std::string buffer = io::content(path, 0, 0, error_message);
+    object::create(object_dir, TYPE_BLOB, buffer, object->id, error_message);
 
     struct stat s{};
     if (stat(path.c_str(), &s) != 0) {
         error_message_creator("Failed to get file metadata: " + path.string(), error_message);
         return;
     }
-
-    object::create(object_dir, s.st_size, TYPE_BLOB, buffer, object->id, error_message);
-
     std::ofstream out(cache_dir / object->id, std::ios::binary | std::ios::trunc | std::ios::out);
     out << s.st_mtime << "\n";
     out << s.st_ctime << "\n";
@@ -104,7 +102,7 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
     }
 
     std::string id;
-    object::create(object_dir, tree_content.size(), TYPE_TREE, tree_content, id, error_message);
+    object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
     tree_cache += id + '\n' + tree_content + std::string{TREE_CACHE_SEPARATOR} + '\n';
     return id;
 }
@@ -296,7 +294,7 @@ void version::create(
     const Pending pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = branch};
 
     std::string new_version;
-    object::create(paths.object, buffer.size(), TYPE_VERSION, buffer, new_version, error_message);
+    object::create(paths.object, TYPE_VERSION, buffer, new_version, error_message);
 
     std::string new_branch;
     new_branch.reserve(65 * (branch_content.size() + 3));
@@ -352,7 +350,7 @@ void version::create_tmp(
     std::string       buffer = new_root_id + nl + "tmp snapshot" + nl + "lvc";
 
     std::string id;
-    object::create(object_dir, buffer.size(), TYPE_VERSION, buffer, id, error_message);
+    object::create(object_dir, TYPE_VERSION, buffer, id, error_message);
     io::file(pending.src, std::ios::binary | std::ios::trunc, id.data(), id.size(), 0, error_message);
     paths.move_pending(pending);
 }

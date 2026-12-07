@@ -152,16 +152,18 @@ static std::vector<std::filesystem::path> resolve_processed(
                 if (it != version.end()) {
                     std::vector<std::string> cache = io::content_lines(paths.cache / it->second.id, 0, 0, error_message);
                     version.erase(it);
-                    struct stat s{};
-                    if (stat(entry.path().c_str(), &s) != 0) {
-                        error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
-                        return result;
+                    if (cache.size() > CACHE_SIZE) {
+                        struct stat s{};
+                        if (stat(entry.path().c_str(), &s) != 0) {
+                            error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
+                            return result;
+                        }
+                        if (std::stoll(cache[CACHE_MTIME]) == s.st_mtime && std::stoll(cache[CACHE_CTIME]) == s.st_ctime &&
+                            std::stoll(cache[CACHE_INO]) == s.st_ino && std::stoll(cache[CACHE_DEV]) == s.st_dev &&
+                            std::stoll(cache[CACHE_UID]) == s.st_uid && std::stoll(cache[CACHE_GID]) == s.st_gid &&
+                            std::stoll(cache[CACHE_MODE]) == s.st_mode && std::stoll(cache[CACHE_SIZE]) == s.st_size)
+                            continue;
                     }
-                    if (std::stoll(cache[CACHE_MTIME]) == s.st_mtime && std::stoll(cache[CACHE_CTIME]) == s.st_ctime &&
-                        std::stoll(cache[CACHE_INO]) == s.st_ino && std::stoll(cache[CACHE_DEV]) == s.st_dev &&
-                        std::stoll(cache[CACHE_UID]) == s.st_uid && std::stoll(cache[CACHE_GID]) == s.st_gid &&
-                        std::stoll(cache[CACHE_MODE]) == s.st_mode && std::stoll(cache[CACHE_SIZE]) == s.st_size)
-                        continue;
                 }
             } else {
                 version.erase(relative_path);

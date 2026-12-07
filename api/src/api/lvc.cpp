@@ -16,6 +16,7 @@ extern "C" LVC_API void lvc_create(LvcCreateInput input, char** error_message) n
         paths.move_pending({.type = PendingType::create_directory, .dest = paths.branch});
         paths.move_pending({.type = PendingType::create_directory, .dest = paths.object});
         paths.move_pending({.type = PendingType::create_directory, .dest = paths.local});
+        paths.move_pending({.type = PendingType::create_directory, .dest = paths.cache});
         repository::rename(paths, input.repository_name, error_message);
         branch::create(paths, input.branch_name, std::string{}, error_message);
         const Pending pending_branch = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = paths.lvc / filename_default};
