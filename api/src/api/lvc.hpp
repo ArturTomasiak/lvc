@@ -126,14 +126,14 @@ LVC_API void     lvc_run_tests(char** error_message) LVC_NOEXCEPT;
 #define TREE_CACHE_SEPARATOR "4"
 
 // blob cache entries
-#define CACHE_MTIME 0
-#define CACHE_CTIME 1
-#define CACHE_INO   2
-#define CACHE_DEV   3
-#define CACHE_UID   4
-#define CACHE_GID   5
-#define CACHE_MODE  6
-#define CACHE_SIZE  7
+#define CACHE_MTIME_SEC 0
+#define CACHE_CTIME_SEC 1
+#define CACHE_INO       2
+#define CACHE_DEV       3
+#define CACHE_UID       4
+#define CACHE_GID       5
+#define CACHE_MODE      6
+#define CACHE_SIZE      7
 
 // prefixes
 

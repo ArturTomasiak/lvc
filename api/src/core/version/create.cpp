@@ -56,8 +56,8 @@ static void add_object(
         return;
     }
     std::ofstream out(cache_dir / object->id, std::ios::binary | std::ios::trunc | std::ios::out);
-    out << s.st_mtime << "\n";
-    out << s.st_ctime << "\n";
+    out << s.st_mtim.tv_sec << "\n";
+    out << s.st_ctim.tv_sec << "\n";
     out << s.st_ino << "\n";
     out << s.st_dev << "\n";
     out << s.st_uid << "\n";

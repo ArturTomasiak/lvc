@@ -158,10 +158,11 @@ static std::vector<std::filesystem::path> resolve_processed(
                             error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
                             return result;
                         }
-                        if (std::stoll(cache[CACHE_MTIME]) == s.st_mtime && std::stoll(cache[CACHE_CTIME]) == s.st_ctime &&
-                            std::stoll(cache[CACHE_INO]) == s.st_ino && std::stoll(cache[CACHE_DEV]) == s.st_dev &&
-                            std::stoll(cache[CACHE_UID]) == s.st_uid && std::stoll(cache[CACHE_GID]) == s.st_gid &&
-                            std::stoll(cache[CACHE_MODE]) == s.st_mode && std::stoll(cache[CACHE_SIZE]) == s.st_size)
+                        if (std::stoll(cache[CACHE_MTIME_SEC]) == s.st_mtim.tv_sec &&
+                            std::stoll(cache[CACHE_CTIME_SEC]) == s.st_ctim.tv_sec && std::stoll(cache[CACHE_INO]) == s.st_ino &&
+                            std::stoll(cache[CACHE_DEV]) == s.st_dev && std::stoll(cache[CACHE_UID]) == s.st_uid &&
+                            std::stoll(cache[CACHE_GID]) == s.st_gid && std::stoll(cache[CACHE_MODE]) == s.st_mode &&
+                            std::stoll(cache[CACHE_SIZE]) == s.st_size)
                             continue;
                     }
                 }
