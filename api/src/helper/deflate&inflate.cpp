@@ -32,6 +32,9 @@ bool deflate(std::ostream& file, char* data, size_t size) {
     if (compressor.status != Z_OK || deflateReset(&stream) != Z_OK)
         return false;
 
+    stream.next_in  = Z_NULL;
+    stream.avail_in = 0;
+
     Bytef chunk[chunk_size];
     while (true) {
         if (!stream.avail_in && size) {
