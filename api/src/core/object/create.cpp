@@ -5,7 +5,7 @@
 // pattern is written file content
 
 void object::create(
-    const std::filesystem::path& object, std::string type, std::string& content, std::string& out_id, char** error_message) {
+    const std::filesystem::path& object, size_t size, std::string type, std::string& content, std::string& out_id, char** error_message) {
     insert_pattern(content, type, nullptr);
 
     char content_id[65];
@@ -17,5 +17,5 @@ void object::create(
     if (std::filesystem::is_regular_file(dest))
         return;
 
-    io::file(dest, std::ios::binary | std::ios::trunc, content.data(), content.size(), 1, error_message);
+    io::file(dest, std::ios::binary | std::ios::trunc, content.data(), size, 1, error_message);
 }

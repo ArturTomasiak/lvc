@@ -26,6 +26,7 @@ Paths::Paths(const char* lvc_c_str, bool preallocate, char** error_message)
       storage(root / filename_storage),
       ignore(root / filename_ignore),
       local(branch / foldername_local),
+      cache(lvc / foldername_cache),
       name(lvc / filename_name),
       tmp(tmp_directory(root, lvc, local, error_message)) {
     if (preallocate)

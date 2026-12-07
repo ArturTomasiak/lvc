@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <core.hpp>
 #include <paths.hpp>
+#include <sys/stat.h>
 
 struct ProcessedInput {
     bool                     root      = false;
@@ -126,7 +127,7 @@ static bool match(
 
 static std::vector<std::filesystem::path> resolve_processed(
     Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& tree_id,
-    const TreeMap& tree_map, bool prefix_deleted, bool include_folders, char** error_message) {
+    const TreeMap& tree_map, bool prefix_deleted, bool include_folders, bool only_changed, char** error_message) {
     std::vector<std::filesystem::path>        result;
     std::unordered_set<std::filesystem::path> working_dir;
     bool                                      excluded_match;
@@ -145,13 +146,30 @@ static std::vector<std::filesystem::path> resolve_processed(
                 iterator.disable_recursion_pending();
                 continue;
             }
+
+            if (entry.is_regular_file()) {
+                const auto it = version.find(relative_path);
+                if (it != version.end()) {
+                    std::vector<std::string> cache = io::content_lines(paths.cache / it->second.id, 0, 0, error_message);
+                    version.erase(it);
+                    struct stat s{};
+                    if (stat(entry.path().c_str(), &s) != 0) {
+                        error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
+                        return result;
+                    }
+                    if (std::stoll(cache[CACHE_MTIME]) == s.st_mtime && std::stoll(cache[CACHE_CTIME]) == s.st_ctime &&
+                        std::stoll(cache[CACHE_INO]) == s.st_ino && std::stoll(cache[CACHE_DEV]) == s.st_dev &&
+                        std::stoll(cache[CACHE_UID]) == s.st_uid && std::stoll(cache[CACHE_GID]) == s.st_gid &&
+                        std::stoll(cache[CACHE_MODE]) == s.st_mode && std::stoll(cache[CACHE_SIZE]) == s.st_size)
+                        continue;
+                }
+            } else {
+                version.erase(relative_path);
+            }
+
             if (!include_folders && entry.is_directory())
                 continue;
-            if (!version.empty()) {
-                const auto it = version.find(relative_path);
-                if (it != version.end())
-                    version.erase(it);
-            }
+
             if (!match(relative_path, included, excluded, excluded_match)) {
                 if (excluded_match)
                     iterator.disable_recursion_pending();
@@ -169,9 +187,6 @@ static std::vector<std::filesystem::path> resolve_processed(
 
     for (auto it = version.begin(); it != version.end(); it++) {
         object::info& object = it->second;
-        if (!include_folders)
-            if (object.type == object::type::tree)
-                continue;
         if (!working_dir.contains(object.path)) {
             if (match(object.path, included, excluded, excluded_match)) {
                 if (prefix_deleted)
@@ -186,13 +201,13 @@ static std::vector<std::filesystem::path> resolve_processed(
 }
 
 std::vector<std::filesystem::path> Paths::resolve(
-    const std::vector<std::string>& inputs, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
-    bool include_folders) {
+    const std::vector<std::string>& inputs, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted, bool include_folders,
+    bool only_changed) {
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
     included.reserve(inputs.size());
     excluded.reserve(inputs.size());
     process_input(inputs, included, excluded);
 
-    return resolve_processed(*this, included, excluded, tree_id, tree_map, prefix_deleted, include_folders, error_message);
+    return resolve_processed(*this, included, excluded, tree_id, tree_map, prefix_deleted, include_folders, only_changed, error_message);
 }

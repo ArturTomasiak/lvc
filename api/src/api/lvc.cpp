@@ -61,9 +61,9 @@ extern "C" LVC_API void lvc_default(const char* lvc, const char* branch_name, ch
 }
 
 extern "C" LVC_API char** lvc_checkout(const char* lvc, char** error_message) noexcept {
-    Paths                    paths(lvc, false, error_message);
-    std::vector<std::string> checkout = version::checkout(paths, error_message);
-    return strvector_to_charpp(checkout);
+    Paths                              paths(lvc, false, error_message);
+    std::vector<std::filesystem::path> checkout = version::checkout(paths, error_message);
+    return pathvector_to_charpp(checkout);
 }
 
 extern "C" LVC_API void lvc_version(const char* lvc, int argc, char* argv[], const char* author, char** error_message) noexcept {
@@ -137,7 +137,7 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
     for (size_t i = 2; i < argc; i++)
         raw_input.push_back(argv[i]);
 
-    std::vector<std::filesystem::path> input = paths.resolve(raw_input, tree_id, tree_map, 1, 0);
+    std::vector<std::filesystem::path> input = paths.resolve(raw_input, tree_id, tree_map, 1, 0, 1);
 
     for (std::filesystem::path& path : input) {
         const auto it = version.find(path);

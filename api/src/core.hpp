@@ -35,7 +35,9 @@ namespace object {
         std::filesystem::path path;
     };
 
-    void create(const std::filesystem::path& object, std::string type, std::string& content, std::string& out_id, char** error_message);
+    void create(
+        const std::filesystem::path& object, size_t size, std::string type, std::string& content, std::string& out_id,
+        char** error_message);
     bool exists(Paths& paths, char id[65]);
 }
 
@@ -51,7 +53,7 @@ namespace version {
         Paths& paths, const std::filesystem::path& operation, const std::unordered_set<std::filesystem::path>& ignore,
         char** error_message);
 
-    std::vector<std::string> checkout(Paths& paths, char** error_message);
+    std::vector<std::filesystem::path> checkout(Paths& paths, char** error_message);
 
     LvcVersion* history(Paths& paths, const std::string& branch_name, char** error_message, std::string from = "", std::string to = "");
     void        history_free(LvcVersion* version);
@@ -91,6 +93,25 @@ inline char** strvector_to_charpp(const std::vector<std::string>& vector) {
     if (result) {
         char** copy = result;
         for (std::string_view str : vector) {
+            *copy = static_cast<char*>(malloc(str.size() + 1));
+            if (!copy) {
+                free_charpp(result);
+                return 0;
+            }
+            memcpy(*copy, str.data(), str.size());
+            (*copy)[str.size()] = '\0';
+            copy++;
+        }
+        *copy = 0;
+    }
+    return result;
+}
+
+inline char** pathvector_to_charpp(const std::vector<std::filesystem::path>& vector) {
+    char** result = static_cast<char**>(calloc((vector.size() + 1), sizeof(char*)));
+    if (result) {
+        char** copy = result;
+        for (std::string str : vector) {
             *copy = static_cast<char*>(malloc(str.size() + 1));
             if (!copy) {
                 free_charpp(result);

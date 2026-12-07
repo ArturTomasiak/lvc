@@ -14,6 +14,7 @@ inline constexpr std::string foldername_branch  = "branch";
 inline constexpr std::string foldername_local   = "local";
 inline constexpr std::string foldername_object  = "object";
 inline constexpr std::string foldername_tmp     = "tmp";
+inline constexpr std::string foldername_cache   = "cache";
 inline constexpr std::string filename_default   = "default";
 inline constexpr std::string filename_current   = "current";
 inline constexpr std::string filename_prepare   = "prepare";
@@ -60,6 +61,7 @@ class Paths {
     const std::filesystem::path ignore;
     const std::filesystem::path local;
     const std::filesystem::path name;
+    const std::filesystem::path cache;
     const std::filesystem::path tmp;
 
     Paths(const char* lvc_c_str, bool preallocate, char** error_message);
@@ -68,5 +70,5 @@ class Paths {
     std::filesystem::path              get_tmp_file();
     std::vector<std::filesystem::path> resolve(
         const std::vector<std::string>& inputs, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
-        bool include_folders);
+        bool include_folders, bool only_changed);
 };
