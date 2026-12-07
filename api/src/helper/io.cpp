@@ -47,6 +47,10 @@ std::string io::content(const std::filesystem::path& path, bool decompress, bool
         }
         if (ignore_pattern) {
             const size_t newline = result.find('\n');
+            if (newline == std::string::npos) {
+                error_message_creator("Decompressed file has no header: " + path.string(), error_message);
+                return {};
+            }
             result.erase(0, newline + 1);
         }
     } else {
