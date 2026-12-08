@@ -47,23 +47,31 @@ subprocess.run(["lvc", "create"], input="L\n\nbenchmark\nmain\n", text=True, che
 start = perf_counter()
 subprocess.run(["git", "add", "."], check=True, **quiet)
 subprocess.run(["git", "commit", "-m", "time measure test"], check=True, **quiet)
-print(f"git cold: {(perf_counter() - start) * 1000:.1f} ms")
+git_cold = (perf_counter() - start) * 1000
 
 prefix_hello_world(files[0:20])
 
 start = perf_counter()
 subprocess.run(["git", "add", "."], check=True, **quiet)
 subprocess.run(["git", "commit", "-m", "time measure test"], check=True, **quiet)
-print(f"git 20 changed files: {(perf_counter() - start) * 1000:.1f} ms")
+git_20 = (perf_counter() - start) * 1000
 
 shutil.rmtree(".git")
 
 start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
-print(f"lvc cold: {(perf_counter() - start) * 1000:.1f} ms")
+lvc_cold = (perf_counter() - start) * 1000
+
+print("first commit (cold repository)")
+print(f"git: {git_cold:.1f} ms")
+print(f"lvc: {lvc_cold:.1f} ms")
 
 prefix_hello_world(files[20:40])
 
 start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
-print(f"lvc 20 changed files: {(perf_counter() - start) * 1000:.1f} ms")
+lvc_20 = (perf_counter() - start) * 1000
+
+print("second commit (20 changes)")
+print(f"git: {git_20:.1f} ms")
+print(f"lvc: {lvc_20:.1f} ms")
