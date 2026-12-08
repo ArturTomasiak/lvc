@@ -33,10 +33,8 @@ static TreeRelation tree_relation_create(const std::string& name, const std::fil
     return tree_relation;
 }
 
-static void add_object(
-    const std::filesystem::path& path, const std::filesystem::path& relative, const std::filesystem::path& object_dir, Tree& tree,
-    std::string& stat_cache, char** error_message) {
-    std::string    filename = relative.filename();
+static void add_object(const std::filesystem::path& path, const std::filesystem::path& object_dir, Tree& tree, char** error_message) {
+    std::string    filename = path.filename();
     VersionObject* object;
     const auto     it = tree.objects_map.find(filename);
     if (it != tree.objects_map.end())
@@ -49,30 +47,6 @@ static void add_object(
     object->type       = TYPE_BLOB;
     std::string buffer = io::content(path, 0, 0, error_message);
     object::create(object_dir, TYPE_BLOB, buffer, object->id, error_message);
-
-    struct stat s{};
-    if (stat(path.c_str(), &s) != 0) {
-        error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
-        return;
-    }
-    stat_cache += relative;
-    stat_cache += ' ';
-    stat_cache += s.st_mtim.tv_sec;
-    stat_cache += ' ';
-    stat_cache += s.st_ctim.tv_sec;
-    stat_cache += ' ';
-    stat_cache += s.st_ino;
-    stat_cache += ' ';
-    stat_cache += s.st_dev;
-    stat_cache += ' ';
-    stat_cache += s.st_uid;
-    stat_cache += ' ';
-    stat_cache += s.st_gid;
-    stat_cache += ' ';
-    stat_cache += s.st_mode;
-    stat_cache += ' ';
-    stat_cache += s.st_size;
-    stat_cache += '\n';
 }
 
 static void rem_object(const std::filesystem::path& filename, Tree& tree) {
@@ -87,14 +61,15 @@ static void rem_object(const std::filesystem::path& filename, Tree& tree) {
     }
 }
 
-static std::string
-tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache, char** error_message) {
+static std::string tree_builder(
+    const std::filesystem::path& root, TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache,
+    std::string& stat_cache, char** error_message) {
     std::string tree_content;
 
     for (TreeRelation& child : relation.children) {
         tree_content += TYPE_TREE;
         tree_content += " ";
-        tree_content += tree_builder(child, object_dir, tree_cache, error_message);
+        tree_content += tree_builder(root, child, object_dir, tree_cache, stat_cache, error_message);
         tree_content += " ";
         tree_content += child.tree.relative.filename();
         tree_content += "\n";
@@ -107,6 +82,31 @@ tree_builder(TreeRelation& relation, const std::filesystem::path& object_dir, st
         tree_content += " ";
         tree_content += object.name;
         tree_content += "\n";
+
+        const std::filesystem::path relative = relation.tree.relative / object.name;
+        struct stat                 s{};
+        if (stat((root / relative).c_str(), &s) != 0) {
+            error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
+            return {};
+        }
+        stat_cache += std::to_string(s.st_mtim.tv_sec);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_ctim.tv_sec);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_ino);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_dev);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_uid);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_gid);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_mode);
+        stat_cache += ' ';
+        stat_cache += std::to_string(s.st_size);
+        stat_cache += ' ';
+        stat_cache += relative.string();
+        stat_cache += '\n';
     }
 
     std::string id;
@@ -206,14 +206,14 @@ static std::string build(
                 const std::string name = relative.filename().string();
                 std::erase_if(parent.children, [&](const TreeRelation& child) { return child.name == name; });
             }
-            add_object(path, relative, object_dir, parent.tree, stat_cache, error_message);
+            add_object(path, object_dir, parent.tree, error_message);
         } else if (file_status.type() == std::filesystem::file_type::not_found) {
             remove_subtree(tree_relation, relative, relative.begin());
         }
     }
 
     std::string tree_cache;
-    std::string out     = tree_builder(tree_relation, object_dir, tree_cache, error_message);
+    std::string out     = tree_builder(paths.root, tree_relation, object_dir, tree_cache, stat_cache, error_message);
     Pending     pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = object_dir / (out + postfix_tree_cache)};
     io::file(pending.src, std::ios::binary | std::ios::trunc, tree_cache.data(), tree_cache.size(), 0, error_message);
     paths.move_pending(pending);
@@ -275,7 +275,7 @@ void version::create(
     std::string       version_id;
     std::string       tree_id;
     if (branch_content.size() > 1) {
-        std::string                    version_id      = branch_content[1];
+        version_id                                     = branch_content[1];
         const std::vector<std::string> version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
         if (version_content.size() <= VERSION_ROOT_TREE || version_content[VERSION_ROOT_TREE].empty()) {
             error_message_creator("Failed to read latest version, ID: " + version_id, error_message);

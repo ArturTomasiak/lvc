@@ -148,6 +148,8 @@ static std::vector<std::filesystem::path> resolve_processed(
                 continue;
             }
 
+            version.erase(relative_path);
+
             if (only_changed && entry.is_regular_file()) {
                 const auto it = cache.find(relative_path);
                 if (it != cache.end()) {
@@ -163,8 +165,6 @@ static std::vector<std::filesystem::path> resolve_processed(
                         continue;
                 }
             }
-
-            version.erase(relative_path);
 
             if (!include_folders && entry.is_directory())
                 continue;
@@ -207,24 +207,24 @@ static CacheMap cache_map_create(const std::filesystem::path& cache, const std::
     cache_map.reserve(PREALLOCATE);
     std::vector<std::string> content = io::content_lines(path, 0, 0, error_message);
     for (std::string& line : content) {
-        stat_cache            cache;
-        const size_t          first   = line.find(' ');
-        const size_t          second  = line.find(' ', first + 1);
-        const size_t          third   = line.find(' ', second + 1);
-        const size_t          fourth  = line.find(' ', third + 1);
-        const size_t          fifth   = line.find(' ', fourth + 1);
-        const size_t          sixth   = line.find(' ', fifth + 1);
-        const size_t          seventh = line.find(' ', sixth + 1);
-        const size_t          eighth  = line.find(' ', seventh + 1);
-        std::filesystem::path path    = line.substr(0, first);
-        cache.mtime_sec               = std::stoll(line.substr(first + 1, second - first - 1));
-        cache.ctime_sec               = std::stoll(line.substr(second + 1, third - second - 1));
-        cache.ino                     = std::stoll(line.substr(third + 1, fourth - third - 1));
-        cache.dev                     = std::stoll(line.substr(fourth + 1, fifth - fourth - 1));
-        cache.uid                     = std::stoll(line.substr(fifth + 1, sixth - fifth - 1));
-        cache.gid                     = std::stoll(line.substr(sixth + 1, seventh - sixth - 1));
-        cache.mode                    = std::stoll(line.substr(seventh + 1, eighth - seventh - 1));
-        cache.size                    = std::stoll(line.substr(eighth + 1));
+        stat_cache   cache;
+        const size_t first         = line.find(' ');
+        const size_t second        = line.find(' ', first + 1);
+        const size_t third         = line.find(' ', second + 1);
+        const size_t fourth        = line.find(' ', third + 1);
+        const size_t fifth         = line.find(' ', fourth + 1);
+        const size_t sixth         = line.find(' ', fifth + 1);
+        const size_t seventh       = line.find(' ', sixth + 1);
+        const size_t eighth        = line.find(' ', seventh + 1);
+        cache.mtime_sec            = std::stoll(line.substr(0, first));
+        cache.ctime_sec            = std::stoll(line.substr(first + 1, second - first - 1));
+        cache.ino                  = std::stoll(line.substr(second + 1, third - second - 1));
+        cache.dev                  = std::stoll(line.substr(third + 1, fourth - third - 1));
+        cache.uid                  = std::stoll(line.substr(fourth + 1, fifth - fourth - 1));
+        cache.gid                  = std::stoll(line.substr(fifth + 1, sixth - fifth - 1));
+        cache.mode                 = std::stoll(line.substr(sixth + 1, seventh - sixth - 1));
+        cache.size                 = std::stoll(line.substr(seventh + 1, eighth - seventh - 1));
+        std::filesystem::path path = line.substr(eighth + 1);
         cache_map.insert({std::move(path), std::move(cache)});
     }
     return cache_map;
@@ -239,8 +239,8 @@ std::vector<std::filesystem::path> Paths::resolve(
     excluded.reserve(inputs.size());
     process_input(inputs, included, excluded);
 
-    VersionMap version   = version::map_all_objects(*this, tree_id, tree_map, error_message);
-    CacheMap cache_map;
+    VersionMap version = version::map_all_objects(*this, tree_id, tree_map, error_message);
+    CacheMap   cache_map;
     if (only_changed)
         cache_map = cache_map_create(cache, version_id, error_message);
 
