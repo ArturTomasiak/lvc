@@ -39,9 +39,9 @@ enum class PendingType : uint8_t {
 };
 
 struct Pending {
-    const PendingType           type;
-    const std::filesystem::path src;
-    const std::filesystem::path dest;
+    PendingType           type;
+    std::filesystem::path src;
+    std::filesystem::path dest;
 };
 
 class Paths {

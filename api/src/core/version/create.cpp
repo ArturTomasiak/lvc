@@ -63,7 +63,7 @@ static void rem_object(const std::filesystem::path& filename, Tree& tree) {
 
 static std::string tree_builder(
     const std::filesystem::path& root, TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache,
-    std::string& stat_cache, char** error_message) {
+    std::ofstream& stat_cache, char** error_message) {
     std::string tree_content;
 
     for (TreeRelation& child : relation.children) {
@@ -89,24 +89,15 @@ static std::string tree_builder(
             error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
             return {};
         }
-        stat_cache += std::to_string(s.st_mtim.tv_sec);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_ctim.tv_sec);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_ino);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_dev);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_uid);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_gid);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_mode);
-        stat_cache += ' ';
-        stat_cache += std::to_string(s.st_size);
-        stat_cache += ' ';
-        stat_cache += relative.string();
-        stat_cache += '\n';
+        stat_cache << s.st_mtim.tv_sec << ' ';
+        stat_cache << s.st_ctim.tv_sec << ' ';
+        stat_cache << s.st_ino << ' ';
+        stat_cache << s.st_dev << ' ';
+        stat_cache << s.st_uid << ' ';
+        stat_cache << s.st_gid << ' ';
+        stat_cache << s.st_mode << ' ';
+        stat_cache << s.st_size << ' ';
+        stat_cache << relative.string() << '\n';
     }
 
     std::string id;
@@ -187,7 +178,7 @@ remove_subtree(TreeRelation& tree_relation, const std::filesystem::path& relativ
 
 static std::string build(
     Paths& paths, const std::filesystem::path& object_dir, const std::string& tree_id, const std::vector<std::filesystem::path>& status,
-    const TreeMap& tree_map, std::string& stat_cache, char** error_message) {
+    const TreeMap& tree_map, std::ofstream& stat_cache, char** error_message) {
     TreeRelation tree_relation = tree_relation_create({}, {});
 
     if (!tree_id.empty())
@@ -296,8 +287,9 @@ void version::create(
         return;
     }
 
-    std::string stat_cache;
-    std::string buffer = build(paths, paths.object, tree_id, input, tree_map, stat_cache, error_message);
+    Pending       stat_cache_pending = {.type = PendingType::rename, .src = paths.get_tmp_file()};
+    std::ofstream stat_cache(stat_cache_pending.src, std::ios::binary | std::ios::trunc | std::ios::out);
+    std::string   buffer = build(paths, paths.object, tree_id, input, tree_map, stat_cache, error_message);
     buffer += "\n" + message + "\n" + author;
     if (!merge_buffer.empty()) {
         buffer += "\n" + merge_buffer;
@@ -307,7 +299,8 @@ void version::create(
     std::string new_version;
     object::create(paths.object, TYPE_VERSION, buffer, new_version, error_message);
 
-    io::file(paths.cache / new_version, std::ios::binary | std::ios::trunc, stat_cache.data(), stat_cache.size(), 0, error_message);
+    stat_cache_pending.dest = paths.cache / new_version;
+    paths.move_pending(stat_cache_pending);
 
     std::string new_branch;
     new_branch.reserve(65 * (branch_content.size() + 3));
@@ -357,8 +350,9 @@ void version::create_tmp(
         return;
     }
 
-    std::string stat_cache;
-    std::string new_root_id = build(paths, object_dir, {}, status, {}, stat_cache, error_message);
+    Pending       stat_cache_pending = {.type = PendingType::rename, .src = paths.get_tmp_file()};
+    std::ofstream stat_cache(stat_cache_pending.src, std::ios::binary | std::ios::trunc | std::ios::out);
+    std::string   new_root_id = build(paths, object_dir, {}, status, {}, stat_cache, error_message);
 
     const std::string nl     = "\n";
     std::string       buffer = new_root_id + nl + "tmp snapshot" + nl + "lvc";
@@ -368,5 +362,6 @@ void version::create_tmp(
     io::file(pending.src, std::ios::binary | std::ios::trunc, id.data(), id.size(), 0, error_message);
     paths.move_pending(pending);
 
-    io::file(paths.cache / id, std::ios::binary | std::ios::trunc, stat_cache.data(), stat_cache.size(), 0, error_message);
+    stat_cache_pending.dest = paths.cache / id;
+    paths.move_pending(stat_cache_pending);
 }
