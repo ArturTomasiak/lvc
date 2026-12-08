@@ -34,9 +34,9 @@ static TreeRelation tree_relation_create(const std::string& name, const std::fil
 }
 
 static void add_object(
-    const std::filesystem::path& path, const std::filesystem::path& object_dir, const std::filesystem::path& cache_dir, Tree& tree,
-    char** error_message) {
-    std::string    filename = path.filename();
+    const std::filesystem::path& path, const std::filesystem::path& relative, const std::filesystem::path& object_dir, Tree& tree,
+    std::string& stat_cache, char** error_message) {
+    std::string    filename = relative.filename();
     VersionObject* object;
     const auto     it = tree.objects_map.find(filename);
     if (it != tree.objects_map.end())
@@ -52,19 +52,27 @@ static void add_object(
 
     struct stat s{};
     if (stat(path.c_str(), &s) != 0) {
-        error_message_creator("Failed to get file metadata: " + path.string(), error_message);
+        error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
         return;
     }
-    std::ofstream out(cache_dir / object->id, std::ios::binary | std::ios::trunc | std::ios::out);
-    out << s.st_mtim.tv_sec << "\n";
-    out << s.st_ctim.tv_sec << "\n";
-    out << s.st_ino << "\n";
-    out << s.st_dev << "\n";
-    out << s.st_uid << "\n";
-    out << s.st_gid << "\n";
-    out << s.st_mode << "\n";
-    out << s.st_size << "\n";
-    out.close();
+    stat_cache += relative;
+    stat_cache += ' ';
+    stat_cache += s.st_mtim.tv_sec;
+    stat_cache += ' ';
+    stat_cache += s.st_ctim.tv_sec;
+    stat_cache += ' ';
+    stat_cache += s.st_ino;
+    stat_cache += ' ';
+    stat_cache += s.st_dev;
+    stat_cache += ' ';
+    stat_cache += s.st_uid;
+    stat_cache += ' ';
+    stat_cache += s.st_gid;
+    stat_cache += ' ';
+    stat_cache += s.st_mode;
+    stat_cache += ' ';
+    stat_cache += s.st_size;
+    stat_cache += '\n';
 }
 
 static void rem_object(const std::filesystem::path& filename, Tree& tree) {
@@ -179,7 +187,7 @@ remove_subtree(TreeRelation& tree_relation, const std::filesystem::path& relativ
 
 static std::string build(
     Paths& paths, const std::filesystem::path& object_dir, const std::string& tree_id, const std::vector<std::filesystem::path>& status,
-    const TreeMap& tree_map, char** error_message) {
+    const TreeMap& tree_map, std::string& stat_cache, char** error_message) {
     TreeRelation tree_relation = tree_relation_create({}, {});
 
     if (!tree_id.empty())
@@ -198,7 +206,7 @@ static std::string build(
                 const std::string name = relative.filename().string();
                 std::erase_if(parent.children, [&](const TreeRelation& child) { return child.name == name; });
             }
-            add_object(path, object_dir, paths.cache, parent.tree, error_message);
+            add_object(path, relative, object_dir, parent.tree, stat_cache, error_message);
         } else if (file_status.type() == std::filesystem::file_type::not_found) {
             remove_subtree(tree_relation, relative, relative.begin());
         }
@@ -213,12 +221,13 @@ static std::string build(
 }
 
 static std::vector<std::filesystem::path> process_input(
-    Paths& paths, const std::vector<std::string>& input_raw, const std::string& tree_id, const TreeMap& tree_map, char** error_message) {
-    std::vector<std::filesystem::path> input = paths.resolve(input_raw, tree_id, tree_map, 0, 1, 1);
+    Paths& paths, const std::vector<std::string>& input_raw, const std::string& version_id, const std::string& tree_id,
+    const TreeMap& tree_map, char** error_message) {
+    std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, tree_id, tree_map, 0, 1, 1);
 
     if (std::filesystem::exists(paths.ignore)) {
         const std::vector<std::filesystem::path> ignore =
-            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), tree_id, tree_map, 0, 1, 0);
+            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version_id, tree_id, tree_map, 0, 1, 0);
 
         const std::unordered_set<std::filesystem::path> ignore_entries(ignore.begin(), ignore.end());
         std::erase_if(input, [&ignore_entries](const std::filesystem::path& entry) { return ignore_entries.contains(entry); });
@@ -263,9 +272,10 @@ void version::create(
     const std::filesystem::path    merge          = local / filename_merge;
     const std::filesystem::path    conflict       = local / filename_conflict;
     const std::string merge_buffer = std::filesystem::is_regular_file(merge) ? io::content(merge, 0, 0, error_message) : std::string{};
+    std::string       version_id;
     std::string       tree_id;
     if (branch_content.size() > 1) {
-        const std::string              version_id      = branch_content[1];
+        std::string                    version_id      = branch_content[1];
         const std::vector<std::string> version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
         if (version_content.size() <= VERSION_ROOT_TREE || version_content[VERSION_ROOT_TREE].empty()) {
             error_message_creator("Failed to read latest version, ID: " + version_id, error_message);
@@ -275,7 +285,7 @@ void version::create(
     }
 
     const TreeMap                            tree_map = version::tree_content_map(paths.object, tree_id, error_message);
-    const std::vector<std::filesystem::path> input    = process_input(paths, input_raw, tree_id, tree_map, error_message);
+    const std::vector<std::filesystem::path> input    = process_input(paths, input_raw, version_id, tree_id, tree_map, error_message);
 #if CONFIRM_VERSION_INPUT == true
     if (!confirm_input(paths, input, tree_id, tree_map, branch_name, error_message))
         return;
@@ -286,7 +296,8 @@ void version::create(
         return;
     }
 
-    std::string buffer = build(paths, paths.object, tree_id, input, tree_map, error_message);
+    std::string stat_cache;
+    std::string buffer = build(paths, paths.object, tree_id, input, tree_map, stat_cache, error_message);
     buffer += "\n" + message + "\n" + author;
     if (!merge_buffer.empty()) {
         buffer += "\n" + merge_buffer;
@@ -295,6 +306,8 @@ void version::create(
 
     std::string new_version;
     object::create(paths.object, TYPE_VERSION, buffer, new_version, error_message);
+
+    io::file(paths.cache / new_version, std::ios::binary | std::ios::trunc, stat_cache.data(), stat_cache.size(), 0, error_message);
 
     std::string new_branch;
     new_branch.reserve(65 * (branch_content.size() + 3));
@@ -344,7 +357,8 @@ void version::create_tmp(
         return;
     }
 
-    std::string new_root_id = build(paths, object_dir, {}, status, {}, error_message);
+    std::string stat_cache;
+    std::string new_root_id = build(paths, object_dir, {}, status, {}, stat_cache, error_message);
 
     const std::string nl     = "\n";
     std::string       buffer = new_root_id + nl + "tmp snapshot" + nl + "lvc";
@@ -353,4 +367,6 @@ void version::create_tmp(
     object::create(object_dir, TYPE_VERSION, buffer, id, error_message);
     io::file(pending.src, std::ios::binary | std::ios::trunc, id.data(), id.size(), 0, error_message);
     paths.move_pending(pending);
+
+    io::file(paths.cache / id, std::ios::binary | std::ios::trunc, stat_cache.data(), stat_cache.size(), 0, error_message);
 }

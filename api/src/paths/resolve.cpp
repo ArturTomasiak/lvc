@@ -3,6 +3,9 @@
 #include <paths.hpp>
 #include <sys/stat.h>
 
+using VersionMap = std::unordered_map<std::filesystem::path, object::info>;
+using CacheMap   = std::unordered_map<std::filesystem::path, stat_cache>;
+
 struct ProcessedInput {
     bool                     root      = false;
     bool                     directory = false;
@@ -126,17 +129,15 @@ static bool match(
 }
 
 static std::vector<std::filesystem::path> resolve_processed(
-    Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& tree_id,
-    const TreeMap& tree_map, bool prefix_deleted, bool include_folders, bool only_changed, char** error_message) {
-    std::vector<std::filesystem::path>        result;
+    Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, VersionMap& version,
+    CacheMap& cache, bool prefix_deleted, bool include_folders, bool only_changed, char** error_message) {
+    std::vector<std::filesystem::path> result;
+    result.reserve(PREALLOCATE);
     std::unordered_set<std::filesystem::path> working_dir;
     bool                                      excluded_match;
 
     if (included.empty())
         return result;
-
-    result.reserve(PREALLOCATE);
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, tree_id, tree_map, error_message);
 
     try {
         std::filesystem::recursive_directory_iterator iterator(paths.root);
@@ -147,28 +148,23 @@ static std::vector<std::filesystem::path> resolve_processed(
                 continue;
             }
 
-            if (entry.is_regular_file()) {
-                const auto it = version.find(relative_path);
-                if (it != version.end()) {
-                    std::vector<std::string> cache = io::content_lines(paths.cache / it->second.id, 0, 0, error_message);
-                    version.erase(it);
-                    if (cache.size() > CACHE_SIZE) {
-                        struct stat s{};
-                        if (stat(entry.path().c_str(), &s) != 0) {
-                            error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
-                            return result;
-                        }
-                        if (std::stoll(cache[CACHE_MTIME_SEC]) == s.st_mtim.tv_sec &&
-                            std::stoll(cache[CACHE_CTIME_SEC]) == s.st_ctim.tv_sec && std::stoll(cache[CACHE_INO]) == s.st_ino &&
-                            std::stoll(cache[CACHE_DEV]) == s.st_dev && std::stoll(cache[CACHE_UID]) == s.st_uid &&
-                            std::stoll(cache[CACHE_GID]) == s.st_gid && std::stoll(cache[CACHE_MODE]) == s.st_mode &&
-                            std::stoll(cache[CACHE_SIZE]) == s.st_size)
-                            continue;
+            if (only_changed && entry.is_regular_file()) {
+                const auto it = cache.find(relative_path);
+                if (it != cache.end()) {
+                    stat_cache& cache = it->second;
+                    struct stat s{};
+                    if (stat(entry.path().c_str(), &s) != 0) {
+                        error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
+                        return result;
                     }
+                    if (cache.mtime_sec == s.st_mtim.tv_sec && cache.ctime_sec == s.st_ctim.tv_sec && cache.ino == s.st_ino &&
+                        cache.dev == s.st_dev && cache.uid == s.st_uid && cache.gid == s.st_gid && cache.mode == s.st_mode &&
+                        cache.size == s.st_size)
+                        continue;
                 }
-            } else {
-                version.erase(relative_path);
             }
+
+            version.erase(relative_path);
 
             if (!include_folders && entry.is_directory())
                 continue;
@@ -203,14 +199,50 @@ static std::vector<std::filesystem::path> resolve_processed(
     return result;
 }
 
+static CacheMap cache_map_create(const std::filesystem::path& cache, const std::string& version_id, char** error_message) {
+    const std::filesystem::path path = cache / version_id;
+    if (!std::filesystem::exists(path))
+        return {};
+    CacheMap cache_map;
+    cache_map.reserve(PREALLOCATE);
+    std::vector<std::string> content = io::content_lines(path, 0, 0, error_message);
+    for (std::string& line : content) {
+        stat_cache            cache;
+        const size_t          first   = line.find(' ');
+        const size_t          second  = line.find(' ', first + 1);
+        const size_t          third   = line.find(' ', second + 1);
+        const size_t          fourth  = line.find(' ', third + 1);
+        const size_t          fifth   = line.find(' ', fourth + 1);
+        const size_t          sixth   = line.find(' ', fifth + 1);
+        const size_t          seventh = line.find(' ', sixth + 1);
+        const size_t          eighth  = line.find(' ', seventh + 1);
+        std::filesystem::path path    = line.substr(0, first);
+        cache.mtime_sec               = std::stoll(line.substr(first + 1, second - first - 1));
+        cache.ctime_sec               = std::stoll(line.substr(second + 1, third - second - 1));
+        cache.ino                     = std::stoll(line.substr(third + 1, fourth - third - 1));
+        cache.dev                     = std::stoll(line.substr(fourth + 1, fifth - fourth - 1));
+        cache.uid                     = std::stoll(line.substr(fifth + 1, sixth - fifth - 1));
+        cache.gid                     = std::stoll(line.substr(sixth + 1, seventh - sixth - 1));
+        cache.mode                    = std::stoll(line.substr(seventh + 1, eighth - seventh - 1));
+        cache.size                    = std::stoll(line.substr(eighth + 1));
+        cache_map.insert({std::move(path), std::move(cache)});
+    }
+    return cache_map;
+}
+
 std::vector<std::filesystem::path> Paths::resolve(
-    const std::vector<std::string>& inputs, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted, bool include_folders,
-    bool only_changed) {
+    const std::vector<std::string>& inputs, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map,
+    bool prefix_deleted, bool include_folders, bool only_changed) {
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
     included.reserve(inputs.size());
     excluded.reserve(inputs.size());
     process_input(inputs, included, excluded);
 
-    return resolve_processed(*this, included, excluded, tree_id, tree_map, prefix_deleted, include_folders, only_changed, error_message);
+    VersionMap version   = version::map_all_objects(*this, tree_id, tree_map, error_message);
+    CacheMap cache_map;
+    if (only_changed)
+        cache_map = cache_map_create(cache, version_id, error_message);
+
+    return resolve_processed(*this, included, excluded, version, cache_map, prefix_deleted, include_folders, only_changed, error_message);
 }

@@ -42,7 +42,7 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     const std::vector<object::info> src_objects   = version::all_objects(paths.object, src_tree_id, src_tree_map, {}, error_message);
 
     const std::vector<std::string>            ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
-    const std::vector<std::filesystem::path>  ignore     = paths.resolve(ignore_raw, dest_tree_id, dest_tree_map, 0, 1, 0);
+    const std::vector<std::filesystem::path>  ignore     = paths.resolve(ignore_raw, dest_id, dest_tree_id, dest_tree_map, 0, 1, 0);
     std::unordered_set<std::filesystem::path> ignore_set;
     ignore_set.reserve(ignore.size());
     for (const std::filesystem::path& entry : ignore)

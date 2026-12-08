@@ -11,6 +11,17 @@
 
 using TreeMap = std::unordered_map<std::string, std::vector<std::string>>;
 
+struct stat_cache {
+    int32_t mtime_sec;
+    int32_t ctime_sec;
+    int32_t ino;
+    int32_t dev;
+    int32_t uid;
+    int32_t gid;
+    int32_t mode;
+    int32_t size;
+};
+
 namespace category {
     void             change(Paths& paths, std::string branch_name, const char* name, char** error_message);
     std::string      get(const std::string& pattern);
