@@ -239,7 +239,7 @@ std::vector<std::filesystem::path> Paths::resolve(
     excluded.reserve(inputs.size());
     process_input(inputs, included, excluded);
 
-    VersionMap version = version::map_all_objects(*this, tree_id, tree_map, error_message);
+    VersionMap version = version::map_all_objects(tree_id, tree_map, error_message);
     CacheMap   cache_map;
     if (only_changed)
         cache_map = cache_map_create(cache, version_id, error_message);

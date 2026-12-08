@@ -131,7 +131,7 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
     const std::vector<std::string> version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
     const std::string              tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
     TreeMap                        tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, tree_id, tree_map, error_message);
+    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(tree_id, tree_map, error_message);
 
     std::vector<std::string> raw_input;
     raw_input.reserve(argc - 2);

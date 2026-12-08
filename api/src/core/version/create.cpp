@@ -114,8 +114,8 @@ static void tree_from_version(
         error_message_creator("Missing tree: " + tree_id, error_message);
         return;
     }
-    std::vector<std::string> tree_content = it->second;
-    tree_relation.tree.relative           = current;
+    const std::vector<std::string>& tree_content = it->second;
+    tree_relation.tree.relative                  = current;
     for (size_t i = 1; i < tree_content.size(); ++i) {
         std::string   line = tree_content[i];
         VersionObject object;
@@ -133,7 +133,7 @@ static void tree_from_version(
                 current / object.name, tree_map, error_message);
         } else {
             tree_relation.tree.objects_map.insert({object.name, tree_relation.tree.objects.size()});
-            tree_relation.tree.objects.push_back(object);
+            tree_relation.tree.objects.push_back(std::move(object));
         }
     }
 }
@@ -230,7 +230,7 @@ static std::vector<std::filesystem::path> process_input(
 static bool confirm_input(
     Paths& paths, const std::vector<std::filesystem::path>& input, const std::string& tree_id, const TreeMap& tree_map,
     const std::string& branch_name, char** error_message) {
-    VersionMap version_map = version::map_all_objects(paths, tree_id, tree_map, error_message);
+    VersionMap version_map = version::map_all_objects(tree_id, tree_map, error_message);
     std::cout << "Snapshot contents:\n";
     for (const std::filesystem::path& path : input) {
         const auto status = std::filesystem::status(paths.root / path);

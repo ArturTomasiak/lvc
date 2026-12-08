@@ -70,10 +70,9 @@ namespace version {
     std::unordered_set<std::string>
     all_ids(Paths& paths, const std::string& id, std::unordered_set<std::string_view> ignore, char** error_message);
     std::vector<object::info> all_objects(
-        const std::filesystem::path& object, const std::string& tree_id, const TreeMap& tree_map,
-        const std::unordered_set<std::string_view>& ignore, char** error_message);
+        const std::string& tree_id, const TreeMap& tree_map, const std::unordered_set<std::string_view>& ignore, char** error_message);
     std::unordered_map<std::filesystem::path, object::info>
-            map_all_objects(Paths& paths, const std::string& root_tree, const TreeMap& tree_map, char** error_message);
+            map_all_objects(const std::string& root_tree, const TreeMap& tree_map, char** error_message);
     TreeMap tree_content_map(const std::filesystem::path& object, const std::string& root_tree, char** error_message);
 }
 

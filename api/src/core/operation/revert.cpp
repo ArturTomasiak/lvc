@@ -22,7 +22,7 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
     for (const std::string& entry : ignore)
         ignore_set.insert(entry);
 
-    std::vector<object::info> objects = version::all_objects(paths.object, tree_id, tree_map, ignore_set, error_message);
+    std::vector<object::info> objects = version::all_objects(tree_id, tree_map, ignore_set, error_message);
 
     if (input_raw.empty())
         input_raw.push_back("/");

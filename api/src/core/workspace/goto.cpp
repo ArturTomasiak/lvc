@@ -38,8 +38,8 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     }
 
     TreeMap                         dest_tree_map = version::tree_content_map(dest_object_dir, dest_tree_id, error_message);
-    std::vector<object::info>       dest_objects  = version::all_objects(paths.object, dest_tree_id, dest_tree_map, {}, error_message);
-    const std::vector<object::info> src_objects   = version::all_objects(paths.object, src_tree_id, src_tree_map, {}, error_message);
+    std::vector<object::info>       dest_objects  = version::all_objects(dest_tree_id, dest_tree_map, {}, error_message);
+    const std::vector<object::info> src_objects   = version::all_objects(src_tree_id, src_tree_map, {}, error_message);
 
     const std::vector<std::string>            ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
     const std::vector<std::filesystem::path>  ignore     = paths.resolve(ignore_raw, dest_id, dest_tree_id, dest_tree_map, 0, 1, 0);

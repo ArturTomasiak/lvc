@@ -148,13 +148,12 @@ LvcConflictArray* operation::merge(
     std::unordered_map<std::filesystem::path, object::info> src_map;
     std::unordered_map<std::filesystem::path, object::info> common_map =
         common_id.empty() ? std::unordered_map<std::filesystem::path, object::info>{}
-                          : version::map_all_objects(dest_paths, common_tree_id, common_tree_map, error_message);
+                          : version::map_all_objects(common_tree_id, common_tree_map, error_message);
     std::vector<std::filesystem::path> all_paths;
 
     {
-        const std::vector<object::info> dest_objects =
-            version::all_objects(dest_paths.object, dest_tree_id, dest_tree_map, {}, error_message);
-        const std::vector<object::info> src_objects = version::all_objects(src_paths.object, src_tree_id, src_tree_map, {}, error_message);
+        const std::vector<object::info> dest_objects = version::all_objects(dest_tree_id, dest_tree_map, {}, error_message);
+        const std::vector<object::info> src_objects  = version::all_objects(src_tree_id, src_tree_map, {}, error_message);
 
         if (branch::changed_since_ver(dest_paths, dest_objects, error_message)) {
             error_message_creator("Unsaved changes. Create a new version before merging.", error_message);
