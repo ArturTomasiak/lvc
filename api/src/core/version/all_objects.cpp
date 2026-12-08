@@ -7,7 +7,7 @@ static void get_all_paths(
     if (it == tree_map.end())
         return;
 
-    const std::vector<std::string>& content = it->second;
+    const Lines& content = it->second;
     for (size_t i = 1; i < content.size(); i++) {
         object::info       object;
         const std::string& line = content[i];
@@ -43,13 +43,12 @@ std::vector<object::info> version::all_objects(
 }
 
 static void map_get_all_paths(
-    std::unordered_map<std::filesystem::path, object::info>& out, const std::string& tree_id, const std::filesystem::path& current,
-    const TreeMap& tree_map, char** error_message) {
+    VersionMap& out, const std::string& tree_id, const std::filesystem::path& current, const TreeMap& tree_map, char** error_message) {
     const auto it = tree_map.find(tree_id);
     if (it == tree_map.end())
         return;
 
-    const std::vector<std::string>& content = it->second;
+    const Lines& content = it->second;
 
     for (size_t i = 1; i < content.size(); i++) {
         object::info object;
@@ -76,9 +75,8 @@ static void map_get_all_paths(
     }
 }
 
-std::unordered_map<std::filesystem::path, object::info>
-version::map_all_objects(const std::string& root_tree, const TreeMap& tree_map, char** error_message) {
-    std::unordered_map<std::filesystem::path, object::info> out;
+VersionMap version::map_all_objects(const std::string& root_tree, const TreeMap& tree_map, char** error_message) {
+    VersionMap out;
     if (root_tree.empty())
         return out;
     out.reserve(PREALLOCATE);

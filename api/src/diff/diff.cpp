@@ -112,16 +112,16 @@ static void find_matches(
     const size_t m = b_end - b_begin;
     if (n != 0 && m != 0) {
         if (n == 1) {
-            std::vector<std::string>::const_iterator first = b.begin() + b_begin;
-            std::vector<std::string>::const_iterator last  = b.begin() + b_end;
-            std::vector<std::string>::const_iterator found = std::find(first, last, a[a_begin]);
+            Lines::const_iterator first = b.begin() + b_begin;
+            Lines::const_iterator last  = b.begin() + b_end;
+            Lines::const_iterator found = std::find(first, last, a[a_begin]);
             if (found != last) {
                 append_match(matches, a_begin, static_cast<size_t>(found - b.begin()), 1);
             }
         } else if (m == 1) {
-            std::vector<std::string>::const_iterator first = a.begin() + a_begin;
-            std::vector<std::string>::const_iterator last  = a.begin() + a_end;
-            std::vector<std::string>::const_iterator found = std::find(first, last, b[b_begin]);
+            Lines::const_iterator first = a.begin() + a_begin;
+            Lines::const_iterator last  = a.begin() + a_end;
+            Lines::const_iterator found = std::find(first, last, b[b_begin]);
             if (found != last) {
                 append_match(matches, static_cast<size_t>(found - a.begin()), b_begin, 1);
             }

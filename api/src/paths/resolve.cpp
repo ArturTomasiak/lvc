@@ -3,17 +3,15 @@
 #include <paths.hpp>
 #include <sys/stat.h>
 
-using VersionMap = std::unordered_map<std::filesystem::path, object::info>;
-using CacheMap   = std::unordered_map<std::filesystem::path, stat_cache>;
+using CacheMap = std::unordered_map<std::filesystem::path, stat_cache>;
 
 struct ProcessedInput {
-    bool                     root      = false;
-    bool                     directory = false;
-    std::vector<std::string> path_components;
+    bool  root      = false;
+    bool  directory = false;
+    Lines path_components;
 };
 
-static void
-process_input(const std::vector<std::string>& inputs, std::vector<ProcessedInput>& included, std::vector<ProcessedInput>& excluded) {
+static void process_input(const Lines& inputs, std::vector<ProcessedInput>& included, std::vector<ProcessedInput>& excluded) {
     std::string       component;
     std::stringstream stream;
     for (std::string input : inputs) {
@@ -73,8 +71,7 @@ static bool match_glob(std::string_view pattern, std::string_view text) {
     return pattern_pos == pattern.size();
 }
 
-static bool matches_target(
-    const ProcessedInput& rule, const std::vector<std::string>& target, size_t target_component_count, bool target_is_directory) {
+static bool matches_target(const ProcessedInput& rule, const Lines& target, size_t target_component_count, bool target_is_directory) {
     const size_t pattern_count = rule.path_components.size();
     if (pattern_count == 0) {
         return target_is_directory && target_component_count == 0;
@@ -96,7 +93,7 @@ static bool matches_target(
     return true;
 }
 
-static bool rule_selects_file(const ProcessedInput& rule, const std::vector<std::string>& file_components) {
+static bool rule_selects_file(const ProcessedInput& rule, const Lines& file_components) {
     if (matches_target(rule, file_components, file_components.size(), rule.directory))
         return true;
 
@@ -111,7 +108,7 @@ static bool match(
     const std::filesystem::path& relative_path, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded,
     bool& excluded_match) {
     excluded_match = false;
-    std::vector<std::string> components;
+    Lines components;
     components.reserve(PREALLOCATE_SMALL);
 
     for (const std::filesystem::path& component : relative_path)
@@ -205,7 +202,7 @@ static CacheMap cache_map_create(const std::filesystem::path& cache, const std::
         return {};
     CacheMap cache_map;
     cache_map.reserve(PREALLOCATE);
-    std::vector<std::string> content = io::content_lines(path, 0, 0, error_message);
+    Lines content = io::content_lines(path, 0, 0, error_message);
     for (std::string& line : content) {
         stat_cache   cache;
         const size_t first         = line.find(' ');
@@ -231,8 +228,8 @@ static CacheMap cache_map_create(const std::filesystem::path& cache, const std::
 }
 
 std::vector<std::filesystem::path> Paths::resolve(
-    const std::vector<std::string>& inputs, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map,
-    bool prefix_deleted, bool include_folders, bool only_changed) {
+    const Lines& inputs, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
+    bool include_folders, bool only_changed) {
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
     included.reserve(inputs.size());

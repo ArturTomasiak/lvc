@@ -6,10 +6,10 @@ static void validate_local(std::filesystem::path& path, char** error_message) {
 }
 
 static void clone_local(Paths& paths, std::filesystem::path path, bool clone_versioning, char** error_message) {
-    Paths                          their_paths(path.c_str(), false, error_message);
-    const std::string              default_branch_name = io::content(their_paths.lvc / filename_default, 0, 0, error_message);
-    const std::vector<std::string> default_branch      = io::content_lines(their_paths.branch / default_branch_name, 1, 1, error_message);
-    const std::string              version             = default_branch.empty() ? std::string{} : default_branch[0];
+    Paths             their_paths(path.c_str(), false, error_message);
+    const std::string default_branch_name = io::content(their_paths.lvc / filename_default, 0, 0, error_message);
+    const Lines       default_branch      = io::content_lines(their_paths.branch / default_branch_name, 1, 1, error_message);
+    const std::string version             = default_branch.empty() ? std::string{} : default_branch[0];
 
     if (!std::filesystem::is_directory(their_paths.lvc)) {
         error_message_creator("Clone has no .lvc folder", error_message);
@@ -51,7 +51,7 @@ static void clone_local(Paths& paths, std::filesystem::path path, bool clone_ver
     }
 
     if (!version.empty()) {
-        const std::vector<std::string>  version_content = io::content_lines(their_paths.object / version, 1, 0, error_message);
+        const Lines                     version_content = io::content_lines(their_paths.object / version, 1, 0, error_message);
         const std::string               tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
         TreeMap                         tree_map        = version::tree_content_map(their_paths.object, tree_id, error_message);
         const std::vector<object::info> objects         = version::all_objects(tree_id, tree_map, {}, error_message);

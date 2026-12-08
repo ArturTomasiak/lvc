@@ -68,10 +68,10 @@ extern "C" LVC_API char** lvc_checkout(const char* lvc, char** error_message) no
 }
 
 extern "C" LVC_API void lvc_version(const char* lvc, int argc, char* argv[], const char* author, char** error_message) noexcept {
-    Paths                    paths(lvc, true, error_message);
-    std::vector<std::string> input;
-    std::string              message;
-    bool                     message_exists = false;
+    Paths       paths(lvc, true, error_message);
+    Lines       input;
+    std::string message;
+    bool        message_exists = false;
     for (size_t i = 2; i < argc; i++) {
         if (!message_exists && !std::strcmp(argv[i], "desc")) {
             if (i + 1 >= argc) {
@@ -124,16 +124,16 @@ extern "C" LVC_API void lvc_terminal_conflict_solver(const char* lvc, char** err
 extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char** error_message) noexcept {
     Paths paths(lvc, false, error_message);
 
-    const std::string              branch_name     = io::content(paths.current, 0, 0, error_message);
-    const std::filesystem::path    branch          = paths.branch / branch_name;
-    const std::vector<std::string> branch_content  = io::content_lines(branch, 1, 1, error_message);
-    const std::string              version_id      = branch_content.empty() ? "" : branch_content[0];
-    const std::vector<std::string> version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
-    const std::string              tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
-    TreeMap                        tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(tree_id, tree_map, error_message);
+    const std::string           branch_name     = io::content(paths.current, 0, 0, error_message);
+    const std::filesystem::path branch          = paths.branch / branch_name;
+    const Lines                 branch_content  = io::content_lines(branch, 1, 1, error_message);
+    const std::string           version_id      = branch_content.empty() ? "" : branch_content[0];
+    const Lines                 version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
+    const std::string           tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
+    TreeMap                     tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
+    VersionMap                  version         = version::map_all_objects(tree_id, tree_map, error_message);
 
-    std::vector<std::string> raw_input;
+    Lines raw_input;
     raw_input.reserve(argc - 2);
     for (size_t i = 2; i < argc; i++)
         raw_input.push_back(argv[i]);
@@ -148,9 +148,9 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
         } else if (it == version.end()) {
             std::cout << "Created " + path.string() + "\n";
         } else {
-            object::info&                  info = it->second;
-            const std::vector<std::string> base = io::content_lines(paths.object / info.id, 1, 1, error_message);
-            const std::vector<std::string> side = io::content_lines(paths.root / path, 0, 0, error_message);
+            object::info& info = it->second;
+            const Lines   base = io::content_lines(paths.object / info.id, 1, 1, error_message);
+            const Lines   side = io::content_lines(paths.root / path, 0, 0, error_message);
             print_diff(base, side, path);
         }
     }
@@ -165,8 +165,8 @@ lvc_merge(const char* lvc, const char* src_branch_name, const char* src_lvc, cha
 }
 
 extern "C" LVC_API void lvc_revert(const char* lvc, char* version_id, size_t input_count, char** input, char** error_message) noexcept {
-    Paths                    paths(lvc, true, error_message);
-    std::vector<std::string> input_vector;
+    Paths paths(lvc, true, error_message);
+    Lines input_vector;
     input_vector.reserve(input_count);
     for (size_t i = 0; i < input_count; i++)
         input_vector.push_back(input[i]);

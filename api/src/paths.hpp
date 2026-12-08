@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-using TreeMap = std::unordered_map<std::string, std::vector<std::string>>;
+using TreeMap = std::unordered_map<std::string, Lines>;
 
 inline constexpr std::string foldername_branch  = "branch";
 inline constexpr std::string foldername_local   = "local";
@@ -69,6 +69,6 @@ class Paths {
     void                               move_pending(const Pending& entry);
     std::filesystem::path              get_tmp_file();
     std::vector<std::filesystem::path> resolve(
-        const std::vector<std::string>& inputs, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map,
-        bool prefix_deleted, bool include_folders, bool only_changed);
+        const Lines& inputs, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
+        bool include_folders, bool only_changed);
 };

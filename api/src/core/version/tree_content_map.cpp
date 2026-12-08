@@ -9,9 +9,9 @@ TreeMap version::tree_content_map(const std::filesystem::path& object, const std
 
     std::ifstream stream(src, std::ios::binary);
     while (stream.peek() != std::ifstream::traits_type::eof()) {
-        std::string              line;
-        std::string              id;
-        std::vector<std::string> content;
+        std::string line;
+        std::string id;
+        Lines       content;
 
         std::getline(stream, id);
 

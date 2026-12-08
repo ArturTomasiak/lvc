@@ -37,7 +37,7 @@ LvcVersion* version::history(Paths& paths, const std::string& branch_name, char*
 
     LvcVersion* out = create_version(branch_name, error_message);
 
-    std::vector<std::string> buffer = io::content_lines(branch, 1, 1, error_message);
+    Lines buffer = io::content_lines(branch, 1, 1, error_message);
 
     if (!from.empty())
         while (!buffer.empty() && buffer[0] != from)
@@ -47,7 +47,7 @@ LvcVersion* version::history(Paths& paths, const std::string& branch_name, char*
         if (!to.empty() && version == to)
             break;
 
-        const std::vector<std::string> content = io::content_lines(paths.object / version, 1, 0, error_message);
+        const Lines content = io::content_lines(paths.object / version, 1, 0, error_message);
         if (content.size() <= VERSION_MESSAGE) {
             error_message_creator("Corrupted version data: " + version, error_message);
             return out;

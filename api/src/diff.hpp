@@ -1,11 +1,10 @@
 #pragma once
 #include <cstddef>
 #include <filesystem>
+#include <helper.hpp>
 #include <paths.hpp>
 #include <string>
 #include <vector>
-
-using Lines = std::vector<std::string>;
 
 inline constexpr std::string ours_label   = "<<<  OURS  <<<";
 inline constexpr std::string theirs_label = ">>> THEIRS >>>";

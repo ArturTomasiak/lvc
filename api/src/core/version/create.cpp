@@ -4,8 +4,7 @@
 // TREE PATTERN
 // <type> <id> <name>
 
-using ObjectMap  = std::unordered_map<std::filesystem::path, std::string>;
-using VersionMap = std::unordered_map<std::filesystem::path, object::info>;
+using ObjectMap = std::unordered_map<std::filesystem::path, std::string>;
 
 struct VersionObject {
     std::string type;
@@ -114,8 +113,8 @@ static void tree_from_version(
         error_message_creator("Missing tree: " + tree_id, error_message);
         return;
     }
-    const std::vector<std::string>& tree_content = it->second;
-    tree_relation.tree.relative                  = current;
+    const Lines& tree_content   = it->second;
+    tree_relation.tree.relative = current;
     for (size_t i = 1; i < tree_content.size(); ++i) {
         std::string   line = tree_content[i];
         VersionObject object;
@@ -212,8 +211,8 @@ static std::string build(
 }
 
 static std::vector<std::filesystem::path> process_input(
-    Paths& paths, const std::vector<std::string>& input_raw, const std::string& version_id, const std::string& tree_id,
-    const TreeMap& tree_map, char** error_message) {
+    Paths& paths, const Lines& input_raw, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map,
+    char** error_message) {
     std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, tree_id, tree_map, 0, 1, 1);
 
     if (std::filesystem::exists(paths.ignore)) {
@@ -253,21 +252,20 @@ static bool confirm_input(
     }
 }
 
-void version::create(
-    Paths& paths, const std::vector<std::string>& input_raw, std::string message, std::string author, char** error_message) {
-    const std::string              branch_name    = io::content(paths.current, 0, 0, error_message);
-    const std::filesystem::path    branch         = paths.branch / branch_name;
-    const std::vector<std::string> branch_content = io::content_lines(branch, 1, 0, error_message);
-    const std::string              category       = category::get(branch_content[0]);
-    const std::filesystem::path    local          = paths.local / branch_name;
-    const std::filesystem::path    merge          = local / filename_merge;
-    const std::filesystem::path    conflict       = local / filename_conflict;
+void version::create(Paths& paths, const Lines& input_raw, std::string message, std::string author, char** error_message) {
+    const std::string           branch_name    = io::content(paths.current, 0, 0, error_message);
+    const std::filesystem::path branch         = paths.branch / branch_name;
+    const Lines                 branch_content = io::content_lines(branch, 1, 0, error_message);
+    const std::string           category       = category::get(branch_content[0]);
+    const std::filesystem::path local          = paths.local / branch_name;
+    const std::filesystem::path merge          = local / filename_merge;
+    const std::filesystem::path conflict       = local / filename_conflict;
     const std::string merge_buffer = std::filesystem::is_regular_file(merge) ? io::content(merge, 0, 0, error_message) : std::string{};
     std::string       version_id;
     std::string       tree_id;
     if (branch_content.size() > 1) {
-        version_id                                     = branch_content[1];
-        const std::vector<std::string> version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
+        version_id                  = branch_content[1];
+        const Lines version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
         if (version_content.size() <= VERSION_ROOT_TREE || version_content[VERSION_ROOT_TREE].empty()) {
             error_message_creator("Failed to read latest version, ID: " + version_id, error_message);
             return;

@@ -71,8 +71,8 @@ std::string io::content(const std::filesystem::path& path, bool decompress, bool
     return result;
 }
 
-std::vector<std::string> io::stream_to_lines(std::istream& stream) {
-    std::vector<std::string> result;
+Lines io::stream_to_lines(std::istream& stream) {
+    Lines result;
     result.reserve(PREALLOCATE_SMALL);
     std::string line;
     while (std::getline(stream, line)) {
@@ -83,7 +83,7 @@ std::vector<std::string> io::stream_to_lines(std::istream& stream) {
     return result;
 }
 
-std::vector<std::string> io::content_lines(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message) {
+Lines io::content_lines(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message) {
     if (!std::filesystem::exists(path))
         return {};
     if (decompress) {

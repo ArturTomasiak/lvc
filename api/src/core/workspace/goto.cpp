@@ -10,19 +10,19 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     CHECKERROR(error_message);
     if (src_name == dest_name)
         error_message_creator("Current branch is already " + dest_name, error_message);
-    const std::filesystem::path    src_operation  = paths.local / src_name;
-    const std::filesystem::path    dest_operation = paths.local / dest_name;
-    const std::vector<std::string> dest_versions  = io::content_lines(dest_path, 1, 1, error_message);
-    std::string                    dest_id        = dest_versions.empty() ? "" : dest_versions[0];
-    const std::vector<std::string> src_versions   = io::content_lines(paths.branch / src_name, 1, 1, error_message);
-    const std::string              src_id         = src_versions.empty() ? "" : src_versions[0];
-    const std::vector<std::string> src_content    = io::content_lines(paths.object / src_id, 1, 0, error_message);
-    const std::string              src_tree_id    = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
-    TreeMap                        src_tree_map   = version::tree_content_map(paths.object, src_tree_id, error_message);
-    const std::filesystem::path    dest_tmp       = dest_operation / filename_tmp;
-    std::vector<std::string>       dest_content;
-    std::string                    dest_tree_id;
-    bool                           remove_tmp = false;
+    const std::filesystem::path src_operation  = paths.local / src_name;
+    const std::filesystem::path dest_operation = paths.local / dest_name;
+    const Lines                 dest_versions  = io::content_lines(dest_path, 1, 1, error_message);
+    std::string                 dest_id        = dest_versions.empty() ? "" : dest_versions[0];
+    const Lines                 src_versions   = io::content_lines(paths.branch / src_name, 1, 1, error_message);
+    const std::string           src_id         = src_versions.empty() ? "" : src_versions[0];
+    const Lines                 src_content    = io::content_lines(paths.object / src_id, 1, 0, error_message);
+    const std::string           src_tree_id    = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
+    TreeMap                     src_tree_map   = version::tree_content_map(paths.object, src_tree_id, error_message);
+    const std::filesystem::path dest_tmp       = dest_operation / filename_tmp;
+    Lines                       dest_content;
+    std::string                 dest_tree_id;
+    bool                        remove_tmp = false;
 
     std::filesystem::path dest_object_dir;
     if (std::filesystem::is_regular_file(dest_tmp)) {
@@ -41,7 +41,7 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     std::vector<object::info>       dest_objects  = version::all_objects(dest_tree_id, dest_tree_map, {}, error_message);
     const std::vector<object::info> src_objects   = version::all_objects(src_tree_id, src_tree_map, {}, error_message);
 
-    const std::vector<std::string>            ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
+    const Lines                               ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
     const std::vector<std::filesystem::path>  ignore     = paths.resolve(ignore_raw, dest_id, dest_tree_id, dest_tree_map, 0, 1, 0);
     std::unordered_set<std::filesystem::path> ignore_set;
     ignore_set.reserve(ignore.size());
