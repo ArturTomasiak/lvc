@@ -32,7 +32,9 @@ static TreeRelation tree_relation_create(const std::string& name, const std::fil
     return tree_relation;
 }
 
-static void add_object(const std::filesystem::path& path, const std::filesystem::path& object_dir, Tree& tree, char** error_message) {
+static void add_object(
+    const std::filesystem::path& path, const std::filesystem::path& relative, const std::filesystem::path& object_dir, Tree& tree,
+    std::ofstream& stat_cache, char** error_message) {
     std::string    filename = path.filename();
     VersionObject* object;
     const auto     it = tree.objects_map.find(filename);
@@ -46,6 +48,21 @@ static void add_object(const std::filesystem::path& path, const std::filesystem:
     object->type       = TYPE_BLOB;
     std::string buffer = io::content(path, 0, error_message);
     object::create(object_dir, TYPE_BLOB, buffer, object->id, error_message);
+
+    struct stat s{};
+    if (stat((path).c_str(), &s) != 0) {
+        error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
+        return;
+    }
+    stat_cache << s.st_mtim.tv_sec << ' ';
+    stat_cache << s.st_ctim.tv_sec << ' ';
+    stat_cache << s.st_ino << ' ';
+    stat_cache << s.st_dev << ' ';
+    stat_cache << s.st_uid << ' ';
+    stat_cache << s.st_gid << ' ';
+    stat_cache << s.st_mode << ' ';
+    stat_cache << s.st_size << ' ';
+    stat_cache << relative.string() << '\n';
 }
 
 static void rem_object(const std::filesystem::path& filename, Tree& tree) {
@@ -62,13 +79,13 @@ static void rem_object(const std::filesystem::path& filename, Tree& tree) {
 
 static std::string tree_builder(
     const std::filesystem::path& root, TreeRelation& relation, const std::filesystem::path& object_dir, std::string& tree_cache,
-    std::ofstream& stat_cache, char** error_message) {
+    char** error_message) {
     std::string tree_content;
 
     for (TreeRelation& child : relation.children) {
         tree_content += TYPE_TREE;
         tree_content += " ";
-        tree_content += tree_builder(root, child, object_dir, tree_cache, stat_cache, error_message);
+        tree_content += tree_builder(root, child, object_dir, tree_cache, error_message);
         tree_content += " ";
         tree_content += child.tree.relative.filename();
         tree_content += "\n";
@@ -81,22 +98,6 @@ static std::string tree_builder(
         tree_content += " ";
         tree_content += object.name;
         tree_content += "\n";
-
-        const std::filesystem::path relative = relation.tree.relative / object.name;
-        struct stat                 s{};
-        if (stat((root / relative).c_str(), &s) != 0) {
-            error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
-            return {};
-        }
-        stat_cache << s.st_mtim.tv_sec << ' ';
-        stat_cache << s.st_ctim.tv_sec << ' ';
-        stat_cache << s.st_ino << ' ';
-        stat_cache << s.st_dev << ' ';
-        stat_cache << s.st_uid << ' ';
-        stat_cache << s.st_gid << ' ';
-        stat_cache << s.st_mode << ' ';
-        stat_cache << s.st_size << ' ';
-        stat_cache << relative.string() << '\n';
     }
 
     std::string id;
@@ -196,14 +197,14 @@ static std::string build(
                 const std::string name = relative.filename().string();
                 std::erase_if(parent.children, [&](const TreeRelation& child) { return child.name == name; });
             }
-            add_object(path, object_dir, parent.tree, error_message);
+            add_object(path, relative, object_dir, parent.tree, stat_cache, error_message);
         } else if (file_status.type() == std::filesystem::file_type::not_found) {
             remove_subtree(tree_relation, relative, relative.begin());
         }
     }
 
     std::string tree_cache;
-    std::string out     = tree_builder(paths.root, tree_relation, object_dir, tree_cache, stat_cache, error_message);
+    std::string out     = tree_builder(paths.root, tree_relation, object_dir, tree_cache, error_message);
     Pending     pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = object_dir / (out + postfix_tree_cache)};
     io::file(pending.src, std::ios::binary | std::ios::trunc, tree_cache.data(), tree_cache.size(), 0, error_message);
     paths.move_pending(pending);
@@ -252,6 +253,24 @@ static bool confirm_input(
     }
 }
 
+static void stat_cache_previous_ver(
+    Paths& paths, std::ofstream& stat_cache, const std::string& version_id, const std::vector<std::filesystem::path>& input,
+    char** error_message) {
+    if (version_id.empty())
+        return;
+    std::unordered_set<std::filesystem::path> input_set(input.begin(), input.end());
+    const Lines                               cache = io::content_lines(paths.cache / version_id, 0, error_message);
+    for (const std::string& line : cache) {
+        size_t path_start = 0;
+        for (int i = 0; i < 8; i++) {
+            path_start = line.find(' ', path_start) + 1;
+        }
+        const std::filesystem::path path = line.substr(path_start);
+        if (!input_set.contains(path) && std::filesystem::exists(paths.root / path))
+            stat_cache << line << '\n';
+    }
+}
+
 void version::create(Paths& paths, const Lines& input_raw, std::string message, std::string author, char** error_message) {
     const std::string           branch_name    = io::content(paths.current, 0, error_message);
     const std::filesystem::path branch         = paths.branch / branch_name;
@@ -279,14 +298,16 @@ void version::create(Paths& paths, const Lines& input_raw, std::string message, 
         return;
 #endif
 
+    Pending       stat_cache_pending = {.type = PendingType::rename, .src = paths.get_tmp_file()};
+    std::ofstream stat_cache(stat_cache_pending.src, std::ios::binary | std::ios::trunc | std::ios::out);
+    stat_cache_previous_ver(paths, stat_cache, version_id, input, error_message);
+
     if (!operation::conflicts_handled(paths.root, conflict, error_message)) {
         error_message_creator("Unhandled conflicts. Use lvc conflict for the list of conflicts.", error_message);
         return;
     }
 
-    Pending       stat_cache_pending = {.type = PendingType::rename, .src = paths.get_tmp_file()};
-    std::ofstream stat_cache(stat_cache_pending.src, std::ios::binary | std::ios::trunc | std::ios::out);
-    std::string   buffer = build(paths, paths.object, tree_id, input, tree_map, stat_cache, error_message);
+    std::string buffer = build(paths, paths.object, tree_id, input, tree_map, stat_cache, error_message);
     buffer += "\n" + message + "\n" + author;
     if (!merge_buffer.empty()) {
         buffer += "\n" + merge_buffer;

@@ -188,7 +188,7 @@ extern "C" LVC_API LVC_BOOL lvc_version_exists(const char* lvc, const char* id, 
     std::filesystem::path lvc_path = lvc;
     std::filesystem::path version  = lvc_path / foldername_object / id;
     if (std::filesystem::is_regular_file(version)) {
-        std::string  buffer = io::content(version, 1, error_message);
+        Lines buffer = io::content_lines(version, 1, error_message);
         return buffer.size() == VERSION_BRANCH_TO + 1;
     }
     return false;

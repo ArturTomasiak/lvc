@@ -70,6 +70,7 @@ subprocess.run(["git", "add", "."], check=True, **quiet)
 subprocess.run(["git", "commit", "-m", "time measure test"], check=True, **quiet)
 git_20 = (perf_counter() - start) * 1000
 
+subprocess.run(["git", "reset", "--hard", "HEAD~1"], check=True, **quiet)
 shutil.rmtree(".git")
 
 start = perf_counter()
