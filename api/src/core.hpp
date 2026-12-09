@@ -37,8 +37,8 @@ using TreeMap    = std::unordered_map<std::string, Lines>;
 using VersionMap = std::unordered_map<std::filesystem::path, object::info>;
 
 namespace category {
-    void             change(Paths& paths, std::string branch_name, const char* name, char** error_message);
-    std::string      get(const std::string& pattern);
+    void             change(Paths& paths, const std::string& branch_name, std::string new_name, char** error_message);
+    std::string      get(Paths& paths, const std::string& branch_name, char** error_message);
     LvcCategoryList* list(Paths& paths, char** error_message);
     void             free_category_list(LvcCategoryList* list);
 }

@@ -34,7 +34,7 @@ void io::file(
     file.close();
 }
 
-std::string io::content(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message) {
+std::string io::content(const std::filesystem::path& path, bool decompress, char** error_message) {
     std::ifstream file(path, std::ios::binary);
     if (!file)
         return std::string();
@@ -44,14 +44,6 @@ std::string io::content(const std::filesystem::path& path, bool decompress, bool
         if (!inflate(file, result)) {
             error_message_creator("Could not decompress file " + path.string(), error_message);
             return {};
-        }
-        if (ignore_pattern) {
-            const size_t newline = result.find('\n');
-            if (newline == std::string::npos) {
-                error_message_creator("Decompressed file has no header: " + path.string(), error_message);
-                return {};
-            }
-            result.erase(0, newline + 1);
         }
     } else {
         const ptrdiff_t available = file.rdbuf()->in_avail();
@@ -83,11 +75,11 @@ Lines io::stream_to_lines(std::istream& stream) {
     return result;
 }
 
-Lines io::content_lines(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message) {
+Lines io::content_lines(const std::filesystem::path& path, bool decompress, char** error_message) {
     if (!std::filesystem::exists(path))
         return {};
     if (decompress) {
-        const std::string decompressed = io::content(path, decompress, ignore_pattern, error_message);
+        const std::string decompressed = io::content(path, decompress, error_message);
         if (decompressed.empty())
             return {};
 

@@ -12,8 +12,7 @@ void branch::create(Paths& paths, std::string branch_name, std::string copy_bran
     }
     std::string buffer;
     if (!copy_branch_name.empty())
-        buffer = io::content(paths.branch / copy_branch_name, 1, 1, error_message);
-    insert_pattern(buffer, TYPE_BRANCH, nullptr);
+        buffer = io::content(paths.branch / copy_branch_name, 1, error_message);
     const Pending pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = branch};
     io::file(pending.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 1, error_message);
     paths.move_pending(pending);

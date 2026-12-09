@@ -1,13 +1,7 @@
 #include <core.hpp>
 
-// each file written in object folder is turned into pattern <type> <size
-// bytes>\n<content> the sha256 hash of pattern is the ID the deflation of
-// pattern is written file content
-
 void object::create(
     const std::filesystem::path& object, std::string type, std::string& content, std::string& out_id, char** error_message) {
-    insert_pattern(content, type, nullptr);
-
     char content_id[65];
     sha256(content.data(), content.size(), content_id);
     out_id = content_id;
@@ -17,5 +11,5 @@ void object::create(
     if (std::filesystem::is_regular_file(dest))
         return;
 
-    io::file(dest, std::ios::binary | std::ios::trunc, content.data(), content.size(), 1, error_message);
+    io::file(dest, std::ios::binary | std::ios::trunc, content.data(), content.size(), 0, error_message);
 }

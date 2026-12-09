@@ -1,7 +1,7 @@
 #include <core.hpp>
 
 void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
-    const std::string     src_name  = io::content(paths.current, 0, 0, error_message);
+    const std::string     src_name  = io::content(paths.current, 0, error_message);
     std::filesystem::path dest_path = paths.branch / dest_name;
     if (!std::filesystem::is_regular_file(dest_path))
         error_message_creator("branch " + dest_name + " doesn't exist", error_message);
@@ -12,11 +12,11 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
         error_message_creator("Current branch is already " + dest_name, error_message);
     const std::filesystem::path src_operation  = paths.local / src_name;
     const std::filesystem::path dest_operation = paths.local / dest_name;
-    const Lines                 dest_versions  = io::content_lines(dest_path, 1, 1, error_message);
+    const Lines                 dest_versions  = io::content_lines(dest_path, 1, error_message);
     std::string                 dest_id        = dest_versions.empty() ? "" : dest_versions[0];
-    const Lines                 src_versions   = io::content_lines(paths.branch / src_name, 1, 1, error_message);
+    const Lines                 src_versions   = io::content_lines(paths.branch / src_name, 1, error_message);
     const std::string           src_id         = src_versions.empty() ? "" : src_versions[0];
-    const Lines                 src_content    = io::content_lines(paths.object / src_id, 1, 0, error_message);
+    const Lines                 src_content    = io::content_lines(paths.object / src_id, 1, error_message);
     const std::string           src_tree_id    = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
     TreeMap                     src_tree_map   = version::tree_content_map(paths.object, src_tree_id, error_message);
     const std::filesystem::path dest_tmp       = dest_operation / filename_tmp;
@@ -27,13 +27,13 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     std::filesystem::path dest_object_dir;
     if (std::filesystem::is_regular_file(dest_tmp)) {
         dest_object_dir    = dest_operation / foldername_object;
-        std::string tmp_id = io::content(dest_tmp, 0, 0, error_message);
-        dest_content       = io::content_lines(dest_object_dir / tmp_id, 1, 0, error_message);
+        std::string tmp_id = io::content(dest_tmp, 0, error_message);
+        dest_content       = io::content_lines(dest_object_dir / tmp_id, 1, error_message);
         dest_tree_id       = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
         remove_tmp         = true;
     } else {
         dest_object_dir = paths.object;
-        dest_content    = io::content_lines(paths.object / dest_id, 1, 0, error_message);
+        dest_content    = io::content_lines(paths.object / dest_id, 1, error_message);
         dest_tree_id    = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
     }
 
@@ -41,7 +41,7 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     std::vector<object::info>       dest_objects  = version::all_objects(dest_tree_id, dest_tree_map, {}, error_message);
     const std::vector<object::info> src_objects   = version::all_objects(src_tree_id, src_tree_map, {}, error_message);
 
-    const Lines                               ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
+    const Lines                               ignore_raw = io::content_lines(paths.ignore, 0, error_message);
     const std::vector<std::filesystem::path>  ignore     = paths.resolve(ignore_raw, dest_id, dest_tree_id, dest_tree_map, 0, 1, 0);
     std::unordered_set<std::filesystem::path> ignore_set;
     ignore_set.reserve(ignore.size());
@@ -91,7 +91,7 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
         paths.move_pending({.type = PendingType::create_directories_conditional, .dest = path.parent_path()});
         if (object.type == object::type::blob) {
             const Pending pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = path};
-            std::string   buffer  = io::content(dest_object_dir / object.id, 1, 1, error_message);
+            std::string   buffer  = io::content(dest_object_dir / object.id, 1, error_message);
             io::file(pending.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 0, error_message);
             paths.move_pending(pending);
         } else if (object.type == object::type::tree)

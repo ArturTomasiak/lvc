@@ -109,13 +109,12 @@ LVC_API void     lvc_run_tests(char** error_message) LVC_NOEXCEPT;
 #endif
 
 // defines which line of deflated version has what content
-#define VERSION_PATTERN     0
-#define VERSION_ROOT_TREE   1
-#define VERSION_MESSAGE     2
-#define VERSION_AUTHOR      3
-#define VERSION_BRANCH      4
-#define VERSION_BRANCH_FROM 5
-#define VERSION_BRANCH_TO   6
+#define VERSION_ROOT_TREE   0
+#define VERSION_MESSAGE     1
+#define VERSION_AUTHOR      2
+#define VERSION_BRANCH      3
+#define VERSION_BRANCH_FROM 4
+#define VERSION_BRANCH_TO   5
 
 // type string defines
 #define TYPE_VERSION         "version"

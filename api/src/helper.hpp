@@ -24,15 +24,13 @@ void sha256(const char* in, uint64_t in_len, char out[65]);
 bool deflate(std::ostream& file, char* data, size_t size);
 bool inflate(std::istream& file, std::string& output);
 
-void insert_pattern(std::string& dest, const std::string& type, const char* category);
-
 namespace io {
     void file(const std::filesystem::path& path, std::ios_base::openmode flags, char** error_message);
     void file(
         const std::filesystem::path& path, std::ios_base::openmode flags, const char* content, size_t length, bool compress,
         char** error_message);
-    std::string content(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message);
-    Lines       content_lines(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message);
+    std::string content(const std::filesystem::path& path, bool decompress, char** error_message);
+    Lines       content_lines(const std::filesystem::path& path, bool decompress, char** error_message);
     Lines       stream_to_lines(std::istream& stream);
 }
 

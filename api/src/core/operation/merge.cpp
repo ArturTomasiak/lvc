@@ -4,7 +4,7 @@ static void copy_tree_objects(Paths& dest_paths, Paths& src_paths, const std::st
     const Pending pending_tree = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.object / tree_id};
 
     const std::filesystem::path tree    = src_paths.object / tree_id;
-    const Lines                 content = io::content_lines(tree, 1, 1, error_message);
+    const Lines                 content = io::content_lines(tree, 1, error_message);
 
     for (const std::string& line : content) {
         const size_t      id_pos = line.find(' ');
@@ -14,7 +14,7 @@ static void copy_tree_objects(Paths& dest_paths, Paths& src_paths, const std::st
             const Pending pending = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.object / id};
             if (std::filesystem::is_regular_file(pending.dest))
                 continue;
-            const std::string buffer = io::content(src_paths.object / id, 0, 0, error_message);
+            const std::string buffer = io::content(src_paths.object / id, 0, error_message);
             io::file(pending.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 0, error_message);
             dest_paths.move_pending(pending);
         } else if (type == TYPE_TREE) {
@@ -22,7 +22,7 @@ static void copy_tree_objects(Paths& dest_paths, Paths& src_paths, const std::st
         }
     }
 
-    const std::string buffer = io::content(tree, 0, 0, error_message);
+    const std::string buffer = io::content(tree, 0, error_message);
     io::file(pending_tree.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 0, error_message);
     dest_paths.move_pending(pending_tree);
 }
@@ -31,7 +31,7 @@ static void copy_version_objects(Paths& dest_paths, Paths& src_paths, const std:
     const Pending pending = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.object / id};
 
     const std::filesystem::path src_path = src_paths.object / id;
-    const std::string           version  = io::content(src_path, 1, 0, error_message);
+    const std::string           version  = io::content(src_path, 1, error_message);
     if (version.empty()) {
         error_message_creator("Couldn't read object from src: " + src_path.generic_string(), error_message);
         return;
@@ -95,7 +95,6 @@ LvcConflictArray* operation::merge(
     const std::filesystem::path src_branch    = src_paths.branch / src_branch_name;
     const std::filesystem::path dest_branch   = dest_paths.branch / dest_branch_name;
     const std::filesystem::path conflict_path = dest_paths.local / dest_branch_name / filename_conflict;
-    const std::string           dest_category = category::get(io::content(dest_branch, 1, 0, error_message));
 
     Lines src_versions;
     Lines dest_versions;
@@ -134,13 +133,13 @@ LvcConflictArray* operation::merge(
 
     const std::string merge_buffer = src_branch_name + '\n' + src_id + '\n' + common_id;
 
-    Lines       src_content     = io::content_lines(src_paths.object / src_id, 1, 0, error_message);
+    Lines       src_content     = io::content_lines(src_paths.object / src_id, 1, error_message);
     std::string src_tree_id     = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
     TreeMap     src_tree_map    = version::tree_content_map(src_paths.object, src_tree_id, error_message);
-    Lines       dest_content    = io::content_lines(dest_paths.object / dest_id, 1, 0, error_message);
+    Lines       dest_content    = io::content_lines(dest_paths.object / dest_id, 1, error_message);
     std::string dest_tree_id    = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
     TreeMap     dest_tree_map   = version::tree_content_map(dest_paths.object, dest_tree_id, error_message);
-    Lines       common_content  = io::content_lines(dest_paths.object / common_id, 1, 0, error_message);
+    Lines       common_content  = io::content_lines(dest_paths.object / common_id, 1, error_message);
     std::string common_tree_id  = common_content.empty() ? std::string{} : common_content[VERSION_ROOT_TREE];
     TreeMap     common_tree_map = version::tree_content_map(dest_paths.object, common_tree_id, error_message);
 
@@ -199,7 +198,7 @@ LvcConflictArray* operation::merge(
 
         if (dest) {
             dest_tree   = dest->type == object::type::tree;
-            dest_buffer = io::content(dest_paths.object / dest->id, 1, 1, error_message);
+            dest_buffer = io::content(dest_paths.object / dest->id, 1, error_message);
             if (is_binary(dest_buffer)) {
                 dest_binary = true;
             } else {
@@ -209,7 +208,7 @@ LvcConflictArray* operation::merge(
         }
         if (src) {
             src_tree   = src->type == object::type::tree;
-            src_buffer = io::content(src_paths.object / src->id, 1, 1, error_message);
+            src_buffer = io::content(src_paths.object / src->id, 1, error_message);
             if (is_binary(src_buffer)) {
                 src_binary = true;
             } else {
@@ -218,7 +217,7 @@ LvcConflictArray* operation::merge(
             }
         }
         if (common) {
-            const std::string buffer = io::content(dest_paths.object / common->id, 1, 1, error_message);
+            const std::string buffer = io::content(dest_paths.object / common->id, 1, error_message);
             if (!is_binary(buffer)) {
                 std::istringstream stream(std::move(buffer));
                 common_lines = io::stream_to_lines(stream);

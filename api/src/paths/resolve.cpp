@@ -202,7 +202,7 @@ static CacheMap cache_map_create(const std::filesystem::path& cache, const std::
         return {};
     CacheMap cache_map;
     cache_map.reserve(PREALLOCATE);
-    Lines content = io::content_lines(path, 0, 0, error_message);
+    Lines content = io::content_lines(path, 0, error_message);
     for (std::string& line : content) {
         stat_cache   cache;
         const size_t first         = line.find(' ');

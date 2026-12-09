@@ -1,8 +1,5 @@
 #include <core.hpp>
 
-std::string category::get(const std::string& pattern) {
-    const auto first = pattern.find(' ');
-    const auto start = pattern.find(' ', first + 1) + 1;
-    const auto end   = pattern.find('\n');
-    return pattern.substr(start, end - start);
+std::string category::get(Paths& paths, const std::string& branch_name, char** error_message) {
+    return io::content(paths.category / branch_name, 0, error_message);
 }

@@ -20,8 +20,7 @@ std::vector<object::info> branch::all_objects(Paths& paths, char** error_message
             object.type = std::filesystem::is_regular_file(entry.path()) ? object::type::blob : object::type::tree;
 
             if (object.type == object::type::blob) {
-                std::string buffer = io::content(entry.path(), 0, 0, error_message);
-                insert_pattern(buffer, TYPE_BLOB, nullptr);
+                std::string buffer = io::content(entry.path(), 0, error_message);
 
                 char id[65];
                 sha256(buffer.data(), buffer.size(), id);

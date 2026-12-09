@@ -8,9 +8,8 @@ static void get_all_paths(
         return;
 
     const Lines& content = it->second;
-    for (size_t i = 1; i < content.size(); i++) {
-        object::info       object;
-        const std::string& line = content[i];
+    for (const std::string& line : content) {
+        object::info object;
 
         const size_t first  = line.find(' ');
         const size_t second = line.find(' ', first + 1);
@@ -50,12 +49,10 @@ static void map_get_all_paths(
 
     const Lines& content = it->second;
 
-    for (size_t i = 1; i < content.size(); i++) {
+    for (const std::string& line : content) {
         object::info object;
-
-        const std::string& line   = content[i];
-        const size_t       first  = line.find(' ');
-        const size_t       second = line.find(' ', first + 1);
+        const size_t first  = line.find(' ');
+        const size_t second = line.find(' ', first + 1);
 
         std::string_view  type(line.data(), first);
         const std::string name = line.substr(second + 1);

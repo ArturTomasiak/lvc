@@ -44,7 +44,7 @@ static void add_object(const std::filesystem::path& path, const std::filesystem:
     }
     object->name       = filename;
     object->type       = TYPE_BLOB;
-    std::string buffer = io::content(path, 0, 0, error_message);
+    std::string buffer = io::content(path, 0, error_message);
     object::create(object_dir, TYPE_BLOB, buffer, object->id, error_message);
 }
 
@@ -115,7 +115,7 @@ static void tree_from_version(
     }
     const Lines& tree_content   = it->second;
     tree_relation.tree.relative = current;
-    for (size_t i = 1; i < tree_content.size(); ++i) {
+    for (size_t i = 0; i < tree_content.size(); ++i) {
         std::string   line = tree_content[i];
         VersionObject object;
 
@@ -217,7 +217,7 @@ static std::vector<std::filesystem::path> process_input(
 
     if (std::filesystem::exists(paths.ignore)) {
         const std::vector<std::filesystem::path> ignore =
-            paths.resolve(io::content_lines(paths.ignore, 0, 0, error_message), version_id, tree_id, tree_map, 0, 1, 0);
+            paths.resolve(io::content_lines(paths.ignore, 0, error_message), version_id, tree_id, tree_map, 0, 1, 0);
 
         const std::unordered_set<std::filesystem::path> ignore_entries(ignore.begin(), ignore.end());
         std::erase_if(input, [&ignore_entries](const std::filesystem::path& entry) { return ignore_entries.contains(entry); });
@@ -253,20 +253,19 @@ static bool confirm_input(
 }
 
 void version::create(Paths& paths, const Lines& input_raw, std::string message, std::string author, char** error_message) {
-    const std::string           branch_name    = io::content(paths.current, 0, 0, error_message);
+    const std::string           branch_name    = io::content(paths.current, 0, error_message);
     const std::filesystem::path branch         = paths.branch / branch_name;
-    const Lines                 branch_content = io::content_lines(branch, 1, 0, error_message);
-    const std::string           category       = category::get(branch_content[0]);
+    const Lines                 branch_content = io::content_lines(branch, 1, error_message);
     const std::filesystem::path local          = paths.local / branch_name;
     const std::filesystem::path merge          = local / filename_merge;
     const std::filesystem::path conflict       = local / filename_conflict;
-    const std::string merge_buffer = std::filesystem::is_regular_file(merge) ? io::content(merge, 0, 0, error_message) : std::string{};
+    const std::string merge_buffer = std::filesystem::is_regular_file(merge) ? io::content(merge, 0, error_message) : std::string{};
     std::string       version_id;
     std::string       tree_id;
-    if (branch_content.size() > 1) {
-        version_id                  = branch_content[1];
-        const Lines version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
-        if (version_content.size() <= VERSION_ROOT_TREE || version_content[VERSION_ROOT_TREE].empty()) {
+    if (!branch_content.empty()) {
+        version_id                  = branch_content[0];
+        const Lines version_content = io::content_lines(paths.object / version_id, 1, error_message);
+        if (version_content[VERSION_ROOT_TREE].empty()) {
             error_message_creator("Failed to read latest version, ID: " + version_id, error_message);
             return;
         }
@@ -303,9 +302,8 @@ void version::create(Paths& paths, const Lines& input_raw, std::string message, 
     std::string new_branch;
     new_branch.reserve(65 * (branch_content.size() + 3));
     new_branch = new_version + '\n';
-    for (size_t i = 1; i < branch_content.size(); i++)
+    for (size_t i = 0; i < branch_content.size(); i++)
         new_branch += branch_content[i] + '\n';
-    insert_pattern(new_branch, TYPE_BRANCH, category.empty() ? nullptr : category.c_str());
 
     io::file(pending.src, std::ios::binary | std::ios::trunc, new_branch.data(), new_branch.size(), 1, error_message);
 

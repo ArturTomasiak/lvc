@@ -30,7 +30,7 @@ extern "C" LVC_API void lvc_create(LvcCreateInput input, char** error_message) n
 
 extern "C" LVC_API char* lvc_current(const char* lvc, char** error_message) noexcept {
     Paths       paths(lvc, false, error_message);
-    std::string current = io::content(paths.current, 0, 0, error_message);
+    std::string current = io::content(paths.current, 0, error_message);
     char*       out     = static_cast<char*>(malloc(current.size() + 1));
     memcpy(out, current.data(), current.size());
     out[current.size()] = '\0';
@@ -41,7 +41,7 @@ extern "C" LVC_API void lvc_branch(const char* lvc, const char* branch_name, LVC
     Paths       paths(lvc, false, error_message);
     std::string cpy;
     if (!clean)
-        cpy = io::content(paths.current, 0, 0, error_message);
+        cpy = io::content(paths.current, 0, error_message);
     branch::create(paths, branch_name, cpy, error_message);
 }
 
@@ -124,11 +124,11 @@ extern "C" LVC_API void lvc_terminal_conflict_solver(const char* lvc, char** err
 extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char** error_message) noexcept {
     Paths paths(lvc, false, error_message);
 
-    const std::string           branch_name     = io::content(paths.current, 0, 0, error_message);
+    const std::string           branch_name     = io::content(paths.current, 0, error_message);
     const std::filesystem::path branch          = paths.branch / branch_name;
-    const Lines                 branch_content  = io::content_lines(branch, 1, 1, error_message);
+    const Lines                 branch_content  = io::content_lines(branch, 1, error_message);
     const std::string           version_id      = branch_content.empty() ? "" : branch_content[0];
-    const Lines                 version_content = io::content_lines(paths.object / version_id, 1, 0, error_message);
+    const Lines                 version_content = io::content_lines(paths.object / version_id, 1, error_message);
     const std::string           tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
     TreeMap                     tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
     VersionMap                  version         = version::map_all_objects(tree_id, tree_map, error_message);
@@ -149,8 +149,8 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
             std::cout << "Created " + path.string() + "\n";
         } else {
             object::info& info = it->second;
-            const Lines   base = io::content_lines(paths.object / info.id, 1, 1, error_message);
-            const Lines   side = io::content_lines(paths.root / path, 0, 0, error_message);
+            const Lines   base = io::content_lines(paths.object / info.id, 1, error_message);
+            const Lines   side = io::content_lines(paths.root / path, 0, error_message);
             print_diff(base, side, path);
         }
     }
@@ -159,7 +159,7 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
 extern "C" LVC_API LvcConflictArray*
 lvc_merge(const char* lvc, const char* src_branch_name, const char* src_lvc, char** error_message) noexcept {
     Paths             paths(lvc, false, error_message);
-    const std::string dest_branch_name       = io::content(paths.current, 0, 0, error_message);
+    const std::string dest_branch_name       = io::content(paths.current, 0, error_message);
     const std::string src_branch_name_string = src_branch_name;
     return operation::merge(paths, src_branch_name_string, dest_branch_name, src_lvc, error_message);
 }
@@ -187,7 +187,7 @@ extern "C" LVC_API LVC_BOOL lvc_version_exists(const char* lvc, const char* id, 
     std::filesystem::path lvc_path = lvc;
     std::filesystem::path version  = lvc_path / foldername_object / id;
     if (std::filesystem::is_regular_file(version)) {
-        std::string  buffer = io::content(version, 1, 0, error_message);
+        std::string  buffer = io::content(version, 1, error_message);
         const size_t pos    = buffer.find(' ');
         return buffer.substr(0, pos) == std::string{TYPE_VERSION};
     }

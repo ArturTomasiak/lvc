@@ -22,6 +22,7 @@ Paths::Paths(const char* lvc_c_str, bool preallocate, char** error_message)
       root(lvc.parent_path()),
       object(lvc / foldername_object),
       branch(lvc / foldername_branch),
+      category(lvc / foldername_category),
       current(lvc / filename_current),
       storage(root / filename_storage),
       ignore(root / filename_ignore),
