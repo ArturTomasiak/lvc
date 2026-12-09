@@ -80,7 +80,7 @@ print("first commit (cold repository)")
 print(f"git: {git_cold:.1f} ms")
 print(f"lvc: {lvc_cold:.1f} ms")
 
-apply_changes([mid:])
+apply_changes(files[mid:])
 
 start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
