@@ -37,8 +37,7 @@ static void copy_version_objects(Paths& dest_paths, Paths& src_paths, const std:
         return;
     }
 
-    const size_t      tree_start = version.find('\n');
-    const std::string tree       = version.substr(tree_start + 1, 64);
+    const std::string tree       = version.substr(64);
 
     copy_tree_objects(dest_paths, src_paths, tree, error_message);
 

@@ -17,6 +17,7 @@ extern "C" LVC_API void lvc_create(LvcCreateInput input, char** error_message) n
         paths.move_pending({.type = PendingType::create_directory, .dest = paths.object});
         paths.move_pending({.type = PendingType::create_directory, .dest = paths.local});
         paths.move_pending({.type = PendingType::create_directory, .dest = paths.cache});
+        paths.move_pending({.type = PendingType::create_directory, .dest = paths.category});
         repository::rename(paths, input.repository_name, error_message);
         branch::create(paths, input.branch_name, std::string{}, error_message);
         const Pending pending_branch = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = paths.lvc / filename_default};
@@ -188,8 +189,7 @@ extern "C" LVC_API LVC_BOOL lvc_version_exists(const char* lvc, const char* id, 
     std::filesystem::path version  = lvc_path / foldername_object / id;
     if (std::filesystem::is_regular_file(version)) {
         std::string  buffer = io::content(version, 1, error_message);
-        const size_t pos    = buffer.find(' ');
-        return buffer.substr(0, pos) == std::string{TYPE_VERSION};
+        return buffer.size() == VERSION_BRANCH_TO + 1;
     }
     return false;
 }

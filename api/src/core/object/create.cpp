@@ -11,5 +11,5 @@ void object::create(
     if (std::filesystem::is_regular_file(dest))
         return;
 
-    io::file(dest, std::ios::binary | std::ios::trunc, content.data(), content.size(), 0, error_message);
+    io::file(dest, std::ios::binary | std::ios::trunc, content.data(), content.size(), 1, error_message);
 }
