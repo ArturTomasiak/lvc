@@ -156,9 +156,9 @@ static std::vector<std::filesystem::path> resolve_processed(
                         error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
                         return result;
                     }
-                    if (cache.mtime_sec == s.st_mtim.tv_sec && cache.ctime_sec == s.st_ctim.tv_sec && cache.ino == s.st_ino &&
-                        cache.dev == s.st_dev && cache.uid == s.st_uid && cache.gid == s.st_gid && cache.mode == s.st_mode &&
-                        cache.size == s.st_size)
+                    if (cache.mtime_sec == s.st_mtim.tv_sec && cache.mtime_nsec == s.st_mtim.tv_nsec &&
+                        cache.ctime_sec == s.st_ctim.tv_sec && cache.ctime_nsec == s.st_ctim.tv_nsec && cache.ino == s.st_ino &&
+                        cache.dev == s.st_dev && cache.size == s.st_size)
                         continue;
                 }
             }
@@ -212,16 +212,14 @@ static CacheMap cache_map_create(const std::filesystem::path& cache, const std::
         const size_t fifth         = line.find(' ', fourth + 1);
         const size_t sixth         = line.find(' ', fifth + 1);
         const size_t seventh       = line.find(' ', sixth + 1);
-        const size_t eighth        = line.find(' ', seventh + 1);
         cache.mtime_sec            = std::stoll(line.substr(0, first));
-        cache.ctime_sec            = std::stoll(line.substr(first + 1, second - first - 1));
-        cache.ino                  = std::stoll(line.substr(second + 1, third - second - 1));
-        cache.dev                  = std::stoll(line.substr(third + 1, fourth - third - 1));
-        cache.uid                  = std::stoll(line.substr(fourth + 1, fifth - fourth - 1));
-        cache.gid                  = std::stoll(line.substr(fifth + 1, sixth - fifth - 1));
-        cache.mode                 = std::stoll(line.substr(sixth + 1, seventh - sixth - 1));
-        cache.size                 = std::stoll(line.substr(seventh + 1, eighth - seventh - 1));
-        std::filesystem::path path = line.substr(eighth + 1);
+        cache.mtime_nsec           = std::stoll(line.substr(first + 1, second - first - 1));
+        cache.ctime_sec            = std::stoll(line.substr(second + 1, third - second - 1));
+        cache.ctime_nsec           = std::stoll(line.substr(third + 1, fourth - third - 1));
+        cache.ino                  = std::stoll(line.substr(fourth + 1, fifth - fourth - 1));
+        cache.dev                  = std::stoll(line.substr(fifth + 1, sixth - fifth - 1));
+        cache.size                 = std::stoll(line.substr(sixth + 1, seventh - sixth - 1));
+        std::filesystem::path path = line.substr(seventh + 1);
         cache_map.insert({std::move(path), std::move(cache)});
     }
     return cache_map;

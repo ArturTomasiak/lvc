@@ -11,12 +11,11 @@
 
 struct stat_cache {
     int32_t mtime_sec;
+    int32_t mtime_nsec;
     int32_t ctime_sec;
+    int32_t ctime_nsec;
     int32_t ino;
     int32_t dev;
-    int32_t uid;
-    int32_t gid;
-    int32_t mode;
     int32_t size;
 };
 

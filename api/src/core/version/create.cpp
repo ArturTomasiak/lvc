@@ -55,12 +55,11 @@ static void add_object(
         return;
     }
     stat_cache << s.st_mtim.tv_sec << ' ';
+    stat_cache << s.st_mtim.tv_nsec << ' ';
     stat_cache << s.st_ctim.tv_sec << ' ';
+    stat_cache << s.st_ctim.tv_nsec << ' ';
     stat_cache << s.st_ino << ' ';
     stat_cache << s.st_dev << ' ';
-    stat_cache << s.st_uid << ' ';
-    stat_cache << s.st_gid << ' ';
-    stat_cache << s.st_mode << ' ';
     stat_cache << s.st_size << ' ';
     stat_cache << relative.string() << '\n';
 }
@@ -262,7 +261,7 @@ static void stat_cache_previous_ver(
     const Lines                               cache = io::content_lines(paths.cache / version_id, 0, error_message);
     for (const std::string& line : cache) {
         size_t path_start = 0;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 7; i++) {
             path_start = line.find(' ', path_start) + 1;
         }
         const std::filesystem::path path = line.substr(path_start);

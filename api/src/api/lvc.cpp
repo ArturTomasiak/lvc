@@ -187,11 +187,7 @@ extern "C" LVC_API void lvc_push_server(const char* lvc, char** error_message) n
 extern "C" LVC_API LVC_BOOL lvc_version_exists(const char* lvc, const char* id, char** error_message) noexcept {
     std::filesystem::path lvc_path = lvc;
     std::filesystem::path version  = lvc_path / foldername_object / id;
-    if (std::filesystem::is_regular_file(version)) {
-        Lines buffer = io::content_lines(version, 1, error_message);
-        return buffer.size() == VERSION_BRANCH_TO + 1;
-    }
-    return false;
+    return std::filesystem::is_regular_file(version);
 }
 
 extern "C" LVC_API LVC_BOOL lvc_branch_exists(const char* lvc, const char* name, char** error_message) noexcept {
