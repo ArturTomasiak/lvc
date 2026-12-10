@@ -27,16 +27,33 @@ std::vector<std::filesystem::path> version::checkout(Paths& paths, char** error_
     for (const std::filesystem::path& entry : ignore)
         ignore_entries.insert(std::move(entry));
 
-    std::erase_if(working_dir, [=](const std::filesystem::path& path) {
-        if (ignore_entries.contains(path))
+    std::erase_if(working_dir, [&](const std::filesystem::path& relative) {
+        const std::filesystem::path        path   = paths.root / relative;
+        const std::filesystem::file_status status = std::filesystem::status(path);
+
+        if (ignore_entries.contains(relative))
             return true;
-        const auto it = version_map.find(path);
+
+        const auto it = version_map.find(relative);
+
         if (it == version_map.end())
             return false;
-        const std::string buffer = io::content(paths.root / path, 0, error_message);
-        char              id[65];
-        sha256(buffer.data(), buffer.size(), id);
-        return it->second.id == id;
+
+        switch (status.type()) {
+            case std::filesystem::file_type::not_found:
+                return false;
+            case std::filesystem::file_type::directory:
+                return it->second.type == object::type::tree;
+            default: {
+                if (it->second.type != object::type::blob)
+                    return false;
+
+                const std::string buffer = io::content(path, 0, error_message);
+                char              id[65];
+                sha256(buffer.data(), buffer.size(), id);
+                return it->second.id == id;
+            }
+        }
     });
 
     return working_dir;

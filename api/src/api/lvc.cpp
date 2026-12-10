@@ -182,8 +182,7 @@ extern "C" LVC_API void lvc_revert(const char* lvc, char* version_id, size_t inp
         input_vector.reserve(input_count);
         for (size_t i = 0; i < input_count; i++)
             input_vector.push_back(input[i]);
-    }
-    else
+    } else
         input_vector.push_back("*");
     operation::revert(paths, version_id, input_vector, error_message);
 }
