@@ -90,3 +90,5 @@ lvc_20 = (perf_counter() - start) * 1000
 print("second commit (20 changed, 20 new, 5 deleted))")
 print(f"git: {git_20:.1f} ms")
 print(f"lvc: {lvc_20:.1f} ms")
+
+subprocess.run(["lvc", "revert"], check=True, **quiet)
