@@ -150,7 +150,7 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
     std::vector<std::filesystem::path>        ignore = paths.resolve(raw_ignore, {}, {}, {}, 1, 0, 0);
     std::unordered_set<std::filesystem::path> ignore_set(ignore.begin(), ignore.end());
 
-    std::erase_if(input, [&ignore_set](const std::filesystem::path& entry) { return !ignore_set.contains(entry); });
+    std::erase_if(input, [&ignore_set](const std::filesystem::path& entry) { return ignore_set.contains(entry); });
 
     for (std::filesystem::path& path : input) {
         const auto it = version.find(path);
