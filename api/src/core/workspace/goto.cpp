@@ -13,16 +13,22 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     const std::filesystem::path src_operation  = paths.local / src_name;
     const std::filesystem::path dest_operation = paths.local / dest_name;
     const Lines                 dest_versions  = io::content_lines(dest_path, 1, error_message);
-    std::string                 dest_id        = dest_versions.empty() ? "" : dest_versions[0];
+    std::string                 dest_id        = dest_versions.empty() ? std::string{} : dest_versions[0];
     const Lines                 src_versions   = io::content_lines(paths.branch / src_name, 1, error_message);
-    const std::string           src_id         = src_versions.empty() ? "" : src_versions[0];
-    const Lines                 src_content    = io::content_lines(paths.object / src_id, 1, error_message);
-    const std::string           src_tree_id    = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
-    TreeMap                     src_tree_map   = version::tree_content_map(paths.object, src_tree_id, error_message);
-    const std::filesystem::path dest_tmp       = dest_operation / filename_tmp;
+    std::string                 src_id;
+    Lines                       src_content;
+    std::string                 src_tree_id;
+    TreeMap                     src_tree_map = version::tree_content_map(paths.object, src_tree_id, error_message);
+    const std::filesystem::path dest_tmp     = dest_operation / filename_tmp;
     Lines                       dest_content;
     std::string                 dest_tree_id;
     bool                        remove_tmp = false;
+
+    if (!src_versions.empty()) {
+        src_id      = src_versions.empty() ? "" : src_versions[0];
+        src_content = io::content_lines(paths.object / src_id, 1, error_message);
+        src_tree_id = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
+    }
 
     std::filesystem::path dest_object_dir;
     if (std::filesystem::is_regular_file(dest_tmp)) {

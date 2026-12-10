@@ -125,21 +125,32 @@ extern "C" LVC_API void lvc_terminal_conflict_solver(const char* lvc, char** err
 extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char** error_message) noexcept {
     Paths paths(lvc, false, error_message);
 
-    const std::string           branch_name     = io::content(paths.current, 0, error_message);
-    const std::filesystem::path branch          = paths.branch / branch_name;
-    const Lines                 branch_content  = io::content_lines(branch, 1, error_message);
-    const std::string           version_id      = branch_content.empty() ? "" : branch_content[0];
-    const Lines                 version_content = io::content_lines(paths.object / version_id, 1, error_message);
-    const std::string           tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
-    TreeMap                     tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
-    VersionMap                  version         = version::map_all_objects(tree_id, tree_map, error_message);
+    const std::string           branch_name    = io::content(paths.current, 0, error_message);
+    const std::filesystem::path branch         = paths.branch / branch_name;
+    const Lines                 branch_content = io::content_lines(branch, 1, error_message);
+
+    if (branch_content.empty()) {
+        error_message_creator("Empty branch, nothing to diff", error_message);
+        return;
+    }
+
+    const std::string version_id      = branch_content[0];
+    const Lines       version_content = io::content_lines(paths.object / version_id, 1, error_message);
+    const Lines       raw_ignore      = io::content_lines(paths.ignore, 0, error_message);
+    const std::string tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
+    TreeMap           tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
+    VersionMap        version         = version::map_all_objects(tree_id, tree_map, error_message);
 
     Lines raw_input;
     raw_input.reserve(argc - 2);
     for (size_t i = 2; i < argc; i++)
         raw_input.push_back(argv[i]);
 
-    std::vector<std::filesystem::path> input = paths.resolve(raw_input, version_id, tree_id, tree_map, 1, 0, 1);
+    std::vector<std::filesystem::path>        input  = paths.resolve(raw_input, version_id, tree_id, tree_map, 1, 0, 1);
+    std::vector<std::filesystem::path>        ignore = paths.resolve(raw_ignore, {}, {}, {}, 1, 0, 0);
+    std::unordered_set<std::filesystem::path> ignore_set(ignore.begin(), ignore.end());
+
+    std::erase_if(input, [&ignore_set](const std::filesystem::path& entry) { return !ignore_set.contains(entry); });
 
     for (std::filesystem::path& path : input) {
         const auto it = version.find(path);
