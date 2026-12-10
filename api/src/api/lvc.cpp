@@ -171,9 +171,8 @@ extern "C" LVC_API void lvc_diff(const char* lvc, int argc, char* argv[], char**
 extern "C" LVC_API LvcConflictArray*
 lvc_merge(const char* lvc, const char* src_branch_name, const char* src_lvc, char** error_message) noexcept {
     Paths             paths(lvc, false, error_message);
-    const std::string dest_branch_name       = io::content(paths.current, 0, error_message);
-    const std::string src_branch_name_string = src_branch_name;
-    return operation::merge(paths, src_branch_name_string, dest_branch_name, src_lvc, error_message);
+    const std::string dest_branch_name = io::content(paths.current, 0, error_message);
+    return operation::merge(paths, src_branch_name, dest_branch_name, src_lvc, error_message);
 }
 
 extern "C" LVC_API void lvc_revert(const char* lvc, char* version_id, size_t input_count, char** input, char** error_message) noexcept {
@@ -183,6 +182,17 @@ extern "C" LVC_API void lvc_revert(const char* lvc, char* version_id, size_t inp
     for (size_t i = 0; i < input_count; i++)
         input_vector.push_back(input[i]);
     operation::revert(paths, version_id, input_vector, error_message);
+}
+
+extern "C" LVC_API char* lvc_latest_version(const char* lvc, char** error_message) noexcept {
+    Paths       paths(lvc, false, error_message);
+    std::string current = io::content(paths.current, 0, error_message);
+    Lines       branch  = io::content_lines(paths.branch / current, 1, error_message);
+    if (branch.empty())
+        return NULL;
+    char* id = reinterpret_cast<char*>(malloc(65));
+    memcpy(id, branch[0].c_str(), 65);
+    return id;
 }
 
 extern "C" LVC_API void lvc_push_local(const char* lvc, const char* tmp_lvc, char** error_message) noexcept {

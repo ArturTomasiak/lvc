@@ -7,13 +7,16 @@ bool lvc::revert(int argc, char* argv[]) {
         return 0;
     }
 
+    std::string id;
+
     if (argc < 3) {
-        helper::error("No version ID given");
-        return 0;
-    }
+        char* id_heap = lvc_latest_version(lvc.c_str(), &error_message);
+        id            = id_heap;
+        free(id_heap);
+    } else
+        id = argv[2];
 
     if (!lvc_version_exists(lvc.c_str(), argv[2], &error_message)) {
-        std::string id = argv[2];
         helper::error("Invalid version id " + id);
         return 0;
     }

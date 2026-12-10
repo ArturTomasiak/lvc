@@ -73,4 +73,7 @@ void operation::revert(Paths& paths, std::string version_id, Lines& input_raw, c
             paths.move_pending({.type = PendingType::create_directory_conditional, .dest = paths.root / object.path});
         }
     }
+
+    if (!*error_message)
+        std::cout << "Successfully reverted to: " << version_id;
 }
