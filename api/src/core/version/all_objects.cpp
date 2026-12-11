@@ -4,8 +4,10 @@ static void get_all_paths(
     std::vector<object::info>& out, const std::string& tree_id, const TreeMap& tree_map, const std::filesystem::path& current,
     const std::unordered_set<std::filesystem::path>& ignore, char** error_message) {
     const auto it = tree_map.find(tree_id);
-    if (it == tree_map.end())
+    if (it == tree_map.end()) {
+        error_message_creator("Missing tree " + tree_id, error_message);
         return;
+    }
 
     const Lines& content = it->second;
     for (const std::string& line : content) {
@@ -44,8 +46,10 @@ std::vector<object::info> version::all_objects(
 static void map_get_all_paths(
     VersionMap& out, const std::string& tree_id, const std::filesystem::path& current, const TreeMap& tree_map, char** error_message) {
     const auto it = tree_map.find(tree_id);
-    if (it == tree_map.end())
+    if (it == tree_map.end()) {
+        error_message_creator("Missing tree " + tree_id, error_message);
         return;
+    }
 
     const Lines& content = it->second;
 
