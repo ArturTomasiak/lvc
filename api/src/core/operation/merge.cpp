@@ -37,12 +37,25 @@ static void copy_version_objects(Paths& dest_paths, Paths& src_paths, const std:
         return;
     }
 
-    const std::string tree = version.substr(64);
+    const std::string tree = version.substr(0, version.find('\n'));
 
     copy_tree_objects(dest_paths, src_paths, tree, error_message);
 
     io::file(pending.src, std::ios::binary | std::ios::trunc, version.data(), version.size(), 1, error_message);
     dest_paths.move_pending(pending);
+
+    const std::string cache_name = tree + postfix_tree_cache;
+    const Pending     cache      = {
+                 .type = PendingType::rename,
+                 .src  = dest_paths.get_tmp_file(),
+                 .dest = dest_paths.object / cache_name,
+    };
+    std::error_code ec;
+    if (!std::filesystem::copy_file(src_paths.object / cache_name, cache.src, ec)) {
+        error_message_creator("Failed to import tree cache " + cache_name + ": " + ec.message(), error_message);
+        return;
+    }
+    dest_paths.move_pending(cache);
 }
 
 static bool is_binary(const std::string& buffer) {
