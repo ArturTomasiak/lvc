@@ -8,19 +8,22 @@ bool lvc::revert(int argc, char* argv[]) {
     }
 
     std::string id;
+    uint8_t argcdiff;
 
     if (argc < 3) {
+        argcdiff = 2;
         char* id_heap = lvc_latest_version(lvc.c_str(), &error_message);
         id            = id_heap;
         free(id_heap);
-    } else
+    } else {
+        argcdiff = 3;
         id = argv[2];
-
-    if (!lvc_version_exists(lvc.c_str(), argv[2], &error_message)) {
+    }
+    if (!lvc_version_exists(lvc.c_str(), id.c_str(), &error_message)) {
         helper::error("Invalid version id " + id);
         return 0;
     }
 
-    lvc_revert(lvc.c_str(), id.c_str(), argc - 3, argv + 3, &error_message);
+    lvc_revert(lvc.c_str(), id.c_str(), argc - argcdiff, argv + argcdiff, &error_message);
     return error_message == 0;
 }
