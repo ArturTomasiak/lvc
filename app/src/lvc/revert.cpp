@@ -13,7 +13,11 @@ bool lvc::revert(int argc, char* argv[]) {
     if (argc < 3) {
         argcdiff      = 2;
         char* id_heap = lvc_latest_version(lvc.c_str(), &error_message);
-        id            = id_heap;
+        if (id_heap == NULL) {
+            helper::error("Empty branch");
+            return 0;
+        }
+        id = id_heap;
         free(id_heap);
     } else {
         argcdiff = 3;

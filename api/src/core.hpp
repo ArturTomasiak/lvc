@@ -68,9 +68,9 @@ namespace version {
     void        history_free(LvcVersion* version);
 
     std::unordered_set<std::string>
-    all_ids(Paths& paths, const std::string& id, std::unordered_set<std::string_view> ignore, char** error_message);
+    all_ids(Paths& paths, const std::string& id, std::unordered_set<std::filesystem::path> ignore, char** error_message);
     std::vector<object::info> all_objects(
-        const std::string& tree_id, const TreeMap& tree_map, const std::unordered_set<std::string_view>& ignore, char** error_message);
+        const std::string& tree_id, const TreeMap& tree_map, const std::unordered_set<std::filesystem::path>& ignore, char** error_message);
     VersionMap map_all_objects(const std::string& root_tree, const TreeMap& tree_map, char** error_message);
     TreeMap    tree_content_map(const std::filesystem::path& object, const std::string& root_tree, char** error_message);
 }

@@ -2,7 +2,7 @@
 
 static void get_all_paths(
     std::vector<object::info>& out, const std::string& tree_id, const TreeMap& tree_map, const std::filesystem::path& current,
-    const std::unordered_set<std::string_view>& ignore, char** error_message) {
+    const std::unordered_set<std::filesystem::path>& ignore, char** error_message) {
     const auto it = tree_map.find(tree_id);
     if (it == tree_map.end())
         return;
@@ -24,7 +24,7 @@ static void get_all_paths(
         if (valid_name(name) == false)
             error_message_creator("Invalid " + std::string(type) + " name: " + name + "\nSuspected tampering within .lvc", error_message);
 
-        if (!ignore.contains(object.path.string()))
+        if (!ignore.contains(object.path))
             out.push_back(object);
         if (object.type == object::type::tree)
             get_all_paths(out, object.id, tree_map, object.path, ignore, error_message);
@@ -32,7 +32,7 @@ static void get_all_paths(
 }
 
 std::vector<object::info> version::all_objects(
-    const std::string& tree_id, const TreeMap& tree_map, const std::unordered_set<std::string_view>& ignore, char** error_message) {
+    const std::string& tree_id, const TreeMap& tree_map, const std::unordered_set<std::filesystem::path>& ignore, char** error_message) {
     std::vector<object::info> out;
     if (tree_id.empty())
         return out;

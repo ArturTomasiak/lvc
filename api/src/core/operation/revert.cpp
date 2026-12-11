@@ -17,10 +17,7 @@ void operation::revert(Paths& paths, std::string version_id, Lines& input_raw, c
     std::vector<std::filesystem::path> ignore          = paths.resolve(ignore_raw, version_id, tree_id, tree_map, 0, 1, 0);
     CHECKERROR(error_message);
 
-    std::unordered_set<std::string_view> ignore_set;
-    ignore_set.reserve(ignore.size());
-    for (const std::string& entry : ignore)
-        ignore_set.insert(entry);
+    std::unordered_set<std::filesystem::path> ignore_set(ignore.begin(), ignore.end());
 
     if (!tree_map.contains(tree_id)) {
         error_message_creator("Cannot revert: missing root tree for version " + version_id, error_message);
