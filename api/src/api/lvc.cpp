@@ -175,7 +175,8 @@ lvc_merge(const char* lvc, const char* src_branch_name, const char* src_lvc, cha
     return operation::merge(paths, src_branch_name, dest_branch_name, src_lvc, error_message);
 }
 
-extern "C" LVC_API void lvc_revert(const char* lvc, char* version_id, size_t input_count, char** input, char** error_message) noexcept {
+extern "C" LVC_API void
+lvc_revert(const char* lvc, const char* version_id, size_t input_count, char** input, char** error_message) noexcept {
     Paths paths(lvc, true, error_message);
     Lines input_vector;
     if (input_count != 0) {

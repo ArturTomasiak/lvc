@@ -99,7 +99,7 @@ LVC_API void              lvc_history_free(LvcVersion* version) LVC_NOEXCEPT;
 LVC_API void              lvc_terminal_conflict_solver(const char* lvc, char** error_message) LVC_NOEXCEPT;
 LVC_API void              lvc_diff(const char* lvc, int argc, char* argv[], char** error_message) LVC_NOEXCEPT;
 LVC_API LvcConflictArray* lvc_merge(const char* lvc, const char* src_branch_name, const char* src_lvc, char** error_message) LVC_NOEXCEPT;
-LVC_API void     lvc_revert(const char* lvc, char* version_id, size_t input_count, char** input, char** error_message) LVC_NOEXCEPT;
+LVC_API void     lvc_revert(const char* lvc, const char* version_id, size_t input_count, char** input, char** error_message) LVC_NOEXCEPT;
 LVC_API char*    lvc_latest_version(const char* lvc, char** error_message) LVC_NOEXCEPT;
 LVC_API LVC_BOOL lvc_version_exists(const char* lvc, const char* id, char** error_message) LVC_NOEXCEPT;
 LVC_API LVC_BOOL lvc_branch_exists(const char* lvc, const char* name, char** error_message) LVC_NOEXCEPT;

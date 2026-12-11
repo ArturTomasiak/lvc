@@ -35,13 +35,12 @@ static TreeRelation tree_relation_create(const std::string& name, const std::fil
 static void add_object(
     const std::filesystem::path& path, const std::filesystem::path& relative, const std::filesystem::path& object_dir, Tree& tree,
     std::ofstream& stat_cache, char** error_message) {
-
     struct stat s{};
     if (stat((path).c_str(), &s) != 0) {
         error_message_creator("Failed to get file metadata: " + relative.string(), error_message);
         return;
     }
-    
+
     std::string    filename = path.filename();
     VersionObject* object;
     const auto     it = tree.objects_map.find(filename);

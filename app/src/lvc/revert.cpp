@@ -21,6 +21,6 @@ bool lvc::revert(int argc, char* argv[]) {
         return 0;
     }
 
-    lvc_revert(lvc.c_str(), argv[2], argc - 3, argv + 3, &error_message);
+    lvc_revert(lvc.c_str(), id.c_str(), argc - 3, argv + 3, &error_message);
     return error_message == 0;
 }
