@@ -293,7 +293,7 @@ void version::create(Paths& paths, const Lines& input_raw, std::string message, 
 
     const TreeMap                            tree_map = version::tree_content_map(paths.object, tree_id, error_message);
     const std::vector<std::filesystem::path> input    = process_input(paths, input_raw, version_id, tree_id, tree_map, error_message);
-#if CONFIRM_VERSION_INPUT == true
+#ifndef LVC_BENCHMARK_BUILD
     if (!confirm_input(paths, input, tree_id, tree_map, branch_name, error_message))
         return;
 #endif

@@ -1,5 +1,7 @@
 #pragma once
 
+#define LVC_BENCHMARK_BUILD
+
 // MODIFIABLE
 #define PREALLOCATE_SMALL 10 // minimize vector allocations
 #define PREALLOCATE       30
