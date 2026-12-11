@@ -1,6 +1,6 @@
 #include <core.hpp>
 
-void branch::create(Paths& paths, std::string branch_name, std::string copy_branch_name, char** error_message) {
+void branch::create(Paths& paths, const std::string& branch_name, const std::string& copy_branch_name, char** error_message) {
     if (!valid_name(branch_name)) {
         error_message_creator("Dangerous branch name, potential write outside of destination attempt", error_message);
         return;

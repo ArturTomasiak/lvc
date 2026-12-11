@@ -5,10 +5,6 @@
 extern "C" LVC_API void lvc_create(LvcCreateInput input, char** error_message) noexcept {
     const std::filesystem::path root = input.location;
     Paths                       paths((root / ".lvc").c_str(), true, error_message);
-    if (std::filesystem::is_directory(paths.lvc)) {
-        error_message_creator("Repository already exists", error_message);
-        return;
-    }
     if (input.clone_repository)
         repository::clone(paths, input.clone_repository, input.clone_versioning, error_message);
     if (!input.clone_versioning) {

@@ -76,7 +76,7 @@ namespace version {
 }
 
 namespace branch {
-    void create(Paths& paths, std::string branch_name, std::string copy_branch_name, char** error_message);
+    void create(Paths& paths, const std::string& branch_name, const std::string& copy_branch_name, char** error_message);
     void _goto(Paths& paths, std::string dest_name, char** error_message);
     void _default(Paths& paths, const char* branch_name, char** error_message);
     bool changed_since_ver(Paths& paths, const std::vector<object::info>& objects_version, char** error_message);

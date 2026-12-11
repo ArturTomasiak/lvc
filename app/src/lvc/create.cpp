@@ -74,6 +74,12 @@ static void ask_clone(std::string& clone, LVC_BOOL& clone_versioning) {
 }
 
 bool lvc::create(int argc, char* argv[]) {
+    std::filesystem::path lvc;
+    if (helper::find_repository(lvc, std::filesystem::current_path())) {
+        helper::error("Repository already exists");
+        return 0;
+    }
+
     LvcCreateInput input{};
     std::string    location = std::filesystem::current_path();
     std::string    server_link;
