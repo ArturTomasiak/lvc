@@ -91,4 +91,7 @@ print("second commit (20 changed, 20 new, 5 deleted))")
 print(f"git: {git_20:.1f} ms")
 print(f"lvc: {lvc_20:.1f} ms")
 
-subprocess.run(["lvc", "revert"], check=True, **quiet)
+first_id = subprocess.check_output(
+    ["lvc", "history"], text=True
+).split()[0]
+subprocess.run(["lvc", "revert", first_id], check=True, **quiet)
