@@ -18,7 +18,6 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     std::string                 src_id;
     Lines                       src_content;
     std::string                 src_tree_id;
-    TreeMap                     src_tree_map = version::tree_content_map(paths.object, src_tree_id, error_message);
     const std::filesystem::path dest_tmp     = dest_operation / filename_tmp;
     Lines                       dest_content;
     std::string                 dest_tree_id;
@@ -29,6 +28,8 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
         src_content = io::content_lines(paths.object / src_id, 1, error_message);
         src_tree_id = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
     }
+
+    const TreeMap                     src_tree_map = version::tree_content_map(paths.object, src_tree_id, error_message);
 
     std::filesystem::path dest_object_dir;
     if (std::filesystem::is_regular_file(dest_tmp)) {
