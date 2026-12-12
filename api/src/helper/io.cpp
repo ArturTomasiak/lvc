@@ -36,8 +36,10 @@ void io::file(
 
 std::string io::content(const std::filesystem::path& path, bool decompress, char** error_message) {
     std::ifstream file(path, std::ios::binary);
-    if (!file)
+    if (!file) {
+        error_message_creator("Could not read file " + path.string(), error_message);
         return std::string();
+    }
 
     std::string result;
     if (decompress) {
@@ -57,8 +59,10 @@ std::string io::content(const std::filesystem::path& path, bool decompress, char
             file.read(chunk, sizeof(chunk));
             result.append(chunk, static_cast<size_t>(file.gcount()));
         }
-        if (file.bad())
+        if (file.bad() || (file.fail() && !file.eof())) {
+            error_message_creator("Could not read file " + path.string(), error_message);
             return {};
+        }
     }
     return result;
 }
@@ -87,8 +91,10 @@ Lines io::content_lines(const std::filesystem::path& path, bool decompress, char
         return stream_to_lines(stream);
     } else {
         std::ifstream file(path, std::ios::binary);
-        if (!file.is_open())
+        if (!file.is_open()) {
+            error_message_creator("Could not read file " + path.string(), error_message);
             return {};
+        }
 
         return stream_to_lines(file);
     }
