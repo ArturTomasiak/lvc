@@ -239,19 +239,20 @@ LvcConflictArray* operation::merge(
         if (dest && src && !dest_tree && !src_tree) {
             if (dest->id == src->id)
                 continue;
+            if (common && src->id == common->id)
+                continue;
+
             up_to_date            = false;
             const Pending pending = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.root / dest->path};
 
-            if (src->id == common->id)
-                continue;
-
-            if (dest->id == common->id) {
+            if (common && dest->id == common->id) {
                 io::file(pending.src, std::ios::binary | std::ios::trunc, src_buffer.data(), src_buffer.size(), 0, error_message);
                 dest_paths.move_pending(pending);
                 continue;
             }
 
             if (src_binary || dest_binary) {
+                std::cout << "CONFLICT: ASSUMED OURS: " << dest->path << '\n';
                 add_path(out, dest->path, error_message);
                 continue;
             }
