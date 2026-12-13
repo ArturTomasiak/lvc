@@ -58,6 +58,8 @@ bool lvc::history(int argc, char* argv[]) {
     }
 
     LvcVersion* version = lvc_history(lvc.c_str(), branch.c_str(), &error_message);
+    if (error_message || !version)
+        return false;
     print_history(version, depth, length);
     lvc_history_free(version);
     return 1;
