@@ -10,18 +10,18 @@ void Paths::handle_pending(const Pending& pending) {
             std::filesystem::remove(pending.dest, ec);
             break;
         case PendingType::remove_conditional_empty:
-            if (std::filesystem::is_empty(pending.dest))
+            if (std::filesystem::is_empty(pending.dest, ec))
                 std::filesystem::remove(pending.dest, ec);
             break;
         case PendingType::remove_conditional_exists:
-            if (std::filesystem::exists(pending.dest))
+            if (std::filesystem::exists(pending.dest, ec))
                 std::filesystem::remove(pending.dest, ec);
             break;
         case PendingType::create_directories:
             std::filesystem::create_directories(pending.dest, ec);
             break;
         case PendingType::create_directories_conditional:
-            if (!std::filesystem::is_directory(pending.dest))
+            if (!std::filesystem::is_directory(pending.dest, ec))
                 std::filesystem::create_directories(pending.dest, ec);
             break;
         case PendingType::create_directory:
