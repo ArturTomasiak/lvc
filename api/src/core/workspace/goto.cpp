@@ -40,8 +40,10 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
         remove_tmp         = true;
     } else {
         dest_object_dir = paths.object;
-        dest_content    = io::content_lines(paths.object / dest_id, 1, error_message);
-        dest_tree_id    = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
+        if (!dest_id.empty()) {
+            dest_content = io::content_lines(paths.object / dest_id, 1, error_message);
+            dest_tree_id = dest_content[VERSION_ROOT_TREE];
+        }
     }
 
     TreeMap                         dest_tree_map = version::tree_content_map(dest_object_dir, dest_tree_id, error_message);
