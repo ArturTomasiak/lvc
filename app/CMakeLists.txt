@@ -95,6 +95,15 @@ target_compile_options(lvc PRIVATE
     >
 )
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+   AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang)$")
+    target_compile_options(lvc PRIVATE
+        $<$<CONFIG:Release>:-O3>
+        $<$<CONFIG:Release>:-march=native>
+        $<$<CONFIG:Release>:-mtune=native>
+    )
+endif()
+
 if(WIN32)
     target_compile_definitions(lvc PRIVATE
         WIN32_LEAN_AND_MEAN
