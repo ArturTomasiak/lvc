@@ -25,7 +25,7 @@ def apply_changes(paths):
         with NamedTemporaryFile(dir=".", prefix="bench-", delete=False) as new_file:
             new_file.write(os.urandom(random.randint(1, 4096)))
 
-def pick_random_files(directory=".", count=50, limit=1000):
+def pick_random_files(directory=".", count=25, limit=1000):
     files = []
     for root, dirs, names in os.walk(directory):
         dirs[:] = [name for name in dirs]
@@ -53,17 +53,15 @@ remove_if_present(".git")
 remove_if_present(".lvc")
 
 files = pick_random_files()
-mid = len(files) // 2
 
 subprocess.run(["git", "init"], check=True, **quiet)
-subprocess.run(["lvc", "create"], input="L\n\nbenchmark\nmain\n", text=True, check=True, **quiet)
 
 start = perf_counter()
 subprocess.run(["git", "add", "."], check=True, **quiet)
 subprocess.run(["git", "commit", "-m", "time measure test"], check=True, **quiet)
 git_cold = (perf_counter() - start) * 1000
 
-apply_changes(files[:mid])
+apply_changes(files)
 
 start = perf_counter()
 subprocess.run(["git", "add", "."], check=True, **quiet)
@@ -73,6 +71,8 @@ git_20 = (perf_counter() - start) * 1000
 subprocess.run(["git", "reset", "--hard", "HEAD~1"], check=True, **quiet)
 shutil.rmtree(".git")
 
+subprocess.run(["lvc", "create"], input="L\n\nbenchmark\nmain\n", text=True, check=True, **quiet)
+
 start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
 lvc_cold = (perf_counter() - start) * 1000
@@ -81,7 +81,7 @@ print("first commit (cold repository)")
 print(f"git: {git_cold:.1f} ms")
 print(f"lvc: {lvc_cold:.1f} ms")
 
-apply_changes(files[mid:])
+apply_changes(files)
 
 start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
