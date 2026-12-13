@@ -50,16 +50,11 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     std::vector<object::info>       dest_objects  = version::all_objects(dest_tree_id, dest_tree_map, {}, error_message);
     const std::vector<object::info> src_objects   = version::all_objects(src_tree_id, src_tree_map, {}, error_message);
 
-    const Lines                               ignore_raw = io::content_lines(paths.ignore, 0, error_message);
-    const std::vector<std::filesystem::path>  ignore     = paths.resolve(ignore_raw, dest_id, dest_tree_id, dest_tree_map, 0, 1, 0);
-    std::unordered_set<std::filesystem::path> ignore_set;
-    ignore_set.reserve(ignore.size());
-    for (const std::filesystem::path& entry : ignore)
-        ignore_set.insert(std::move(entry));
-
-    if (src_id.empty() || branch::changed_since_ver(paths, src_objects, ignore_set, error_message))
-        version::create_tmp(paths, src_operation, ignore_set, error_message);
-
+    const Lines                               src_ignore_raw = io::content_lines(paths.ignore, 0, error_message);
+    const std::vector<std::filesystem::path>  src_ignore     = paths.resolve(src_ignore_raw, dest_id, dest_tree_id, dest_tree_map, 0, 1, 0);
+    std::unordered_set<std::filesystem::path> src_ignore_set(src_ignore.begin(), src_ignore.end());
+    if (src_id.empty() || branch::changed_since_ver(paths, src_objects, src_ignore_set, error_message))
+        version::create_tmp(paths, src_operation, src_ignore_set, error_message);
     {
         std::vector<std::filesystem::path> remove_dir;
         remove_dir.reserve(PREALLOCATE);
@@ -72,7 +67,7 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
                     continue;
                 }
                 std::filesystem::path relative = entry.path().lexically_relative(paths.root);
-                if (ignore_set.contains(relative.generic_string())) {
+                if (src_ignore_set.contains(relative.generic_string())) {
                     if (entry.is_directory())
                         iterator.disable_recursion_pending();
                     continue;
@@ -91,10 +86,23 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
             paths.move_pending({.type = PendingType::remove_conditional_empty, .dest = remove_dir[--i]});
     }
 
+    for (const object::info& object : dest_objects) {
+        if (!src_ignore_set.contains(object.path))
+            continue;
+
+        const std::filesystem::path path = paths.root / object.path;
+
+        if (!std::filesystem::exists(path))
+            continue;
+
+        if (object.type == object::type::tree && std::filesystem::is_directory(path))
+            continue;
+
+        error_message_creator("Switching branches would overwrite an ignored path: " + object.path.string(), error_message);
+    }
+
     CHECKERROR(error_message);
     for (object::info& object : dest_objects) {
-        if (ignore_set.contains(object.path.generic_string()))
-            continue;
         const std::filesystem::path path = paths.root / object.path;
 
         paths.move_pending({.type = PendingType::create_directories_conditional, .dest = path.parent_path()});
