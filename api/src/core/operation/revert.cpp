@@ -44,7 +44,7 @@ void operation::revert(Paths& paths, std::string version_id, Lines& input_raw, c
             std::filesystem::path relative = entry.path().lexically_relative(paths.root);
             if (!input_set.contains(relative.string()))
                 continue;
-            if (std::filesystem::is_directory(entry.path()))
+            if (std::filesystem::is_directory(entry.symlink_status()))
                 remove_dir.emplace_back(std::move(entry.path()));
             else
                 paths.move_pending({.type = PendingType::remove, .dest = std::move(entry.path())});
