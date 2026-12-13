@@ -77,6 +77,10 @@ start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
 lvc_cold = (perf_counter() - start) * 1000
 
+first_id = subprocess.check_output(
+    ["lvc", "history"], text=True
+).split()[0]
+
 print("first commit (cold repository)")
 print(f"git: {git_cold:.1f} ms")
 print(f"lvc: {lvc_cold:.1f} ms")
@@ -91,7 +95,4 @@ print("second commit (20 changed, 20 new, 5 deleted))")
 print(f"git: {git_20:.1f} ms")
 print(f"lvc: {lvc_20:.1f} ms")
 
-first_id = subprocess.check_output(
-    ["lvc", "history"], text=True
-).split()[0]
 subprocess.run(["lvc", "revert", first_id, "*"], check=True, **quiet)
