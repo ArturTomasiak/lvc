@@ -57,7 +57,7 @@ void branch::_goto(Paths& paths, std::string dest_name, char** error_message) {
     for (const std::filesystem::path& entry : ignore)
         ignore_set.insert(std::move(entry));
 
-    if (src_id.empty() || branch::changed_since_ver(paths, src_objects, error_message))
+    if (src_id.empty() || branch::changed_since_ver(paths, src_objects, ignore_set, error_message))
         version::create_tmp(paths, src_operation, ignore_set, error_message);
 
     {

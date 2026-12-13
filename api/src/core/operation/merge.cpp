@@ -161,10 +161,21 @@ LvcConflictArray* operation::merge(
     std::vector<std::filesystem::path> all_paths;
 
     {
-        const std::vector<object::info> dest_objects = version::all_objects(dest_tree_id, dest_tree_map, {}, error_message);
-        const std::vector<object::info> src_objects  = version::all_objects(src_tree_id, src_tree_map, {}, error_message);
+        const std::vector<std::filesystem::path> dest_ignore =
+            std::filesystem::exists(dest_paths.ignore)
+                ? dest_paths.resolve(io::content_lines(dest_paths.ignore, 0, error_message), dest_id, dest_tree_id, dest_tree_map, 0, 1, 0)
+                : std::vector<std::filesystem::path>{};
+        const std::unordered_set<std::filesystem::path> dest_ignore_set{dest_ignore.begin(), dest_ignore.end()};
+        const std::vector<object::info> dest_objects = version::all_objects(dest_tree_id, dest_tree_map, dest_ignore_set, error_message);
 
-        if (branch::changed_since_ver(dest_paths, dest_objects, error_message)) {
+        const std::vector<std::filesystem::path> src_ignore =
+            std::filesystem::exists(src_paths.ignore)
+                ? src_paths.resolve(io::content_lines(src_paths.ignore, 0, error_message), src_id, src_tree_id, src_tree_map, 0, 1, 0)
+                : std::vector<std::filesystem::path>{};
+        const std::unordered_set<std::filesystem::path> src_ignore_set{src_id.begin(), src_id.end()};
+        const std::vector<object::info> src_objects = version::all_objects(src_tree_id, src_tree_map, src_ignore_set, error_message);
+
+        if (branch::changed_since_ver(dest_paths, dest_objects, dest_ignore_set, error_message)) {
             error_message_creator("Unsaved changes. Create a new version before merging.", error_message);
             return out;
         }
