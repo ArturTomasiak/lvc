@@ -9,7 +9,7 @@ bool operation::conflicts_handled(
         const std::filesystem::path path = root_path / relative;
         std::ifstream               file(path, std::ios::binary);
         if (!file.is_open())
-            return {};
+            continue;
         std::string line;
         while (std::getline(file, line))
             if (line == ours_label || line == theirs_label || line == end_label)
