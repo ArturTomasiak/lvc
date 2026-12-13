@@ -8,7 +8,8 @@ bool branch::changed_since_ver(
     std::unordered_map<std::filesystem::path, const object::info*> by_path;
     by_path.reserve(working.size());
     for (const object::info& object : working)
-        by_path.emplace(object.path, &object);
+        if (!ignore_set.contains(object.path))
+            by_path.emplace(object.path, &object);
 
     for (const object::info& expected : objects_version) {
         if (ignore_set.contains(expected.path))

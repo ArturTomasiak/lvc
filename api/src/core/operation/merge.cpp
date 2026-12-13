@@ -172,7 +172,7 @@ LvcConflictArray* operation::merge(
             std::filesystem::exists(src_paths.ignore)
                 ? src_paths.resolve(io::content_lines(src_paths.ignore, 0, error_message), src_id, src_tree_id, src_tree_map, 0, 1, 0)
                 : std::vector<std::filesystem::path>{};
-        const std::unordered_set<std::filesystem::path> src_ignore_set{src_id.begin(), src_id.end()};
+        const std::unordered_set<std::filesystem::path> src_ignore_set{src_ignore.begin(), src_ignore.end()};
         const std::vector<object::info> src_objects = version::all_objects(src_tree_id, src_tree_map, src_ignore_set, error_message);
 
         if (branch::changed_since_ver(dest_paths, dest_objects, dest_ignore_set, error_message)) {
