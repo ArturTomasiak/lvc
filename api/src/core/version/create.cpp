@@ -229,7 +229,7 @@ static std::vector<std::filesystem::path> process_input(
 
 static bool confirm_input(
     Paths& paths, const std::vector<std::filesystem::path>& input, const std::string& tree_id, const TreeMap& tree_map,
-    const std::string& branch_name, char** error_message) {
+    const std::string& branch_name, bool merge, char** error_message) {
     VersionMap version_map = version::map_all_objects(tree_id, tree_map, error_message);
     std::cout << "Snapshot contents:\n";
     for (const std::filesystem::path& path : input) {
@@ -242,6 +242,8 @@ static bool confirm_input(
     }
     while (true) {
         std::string answer;
+        if (merge)
+            std::cout << "Merge detected. Input was ignored and all files are versioned.";
         std::cout << "{" << branch_name << "} Confirm snapshot (Y/N): ";
         std::getline(std::cin, answer);
         const char charanswer = std::tolower(answer[0]);
@@ -272,15 +274,16 @@ static void stat_cache_previous_ver(
 }
 
 void version::create(Paths& paths, const Lines& input_raw, std::string message, std::string author, char** error_message) {
-    const std::string           branch_name    = io::content(paths.current, 0, error_message);
-    const std::filesystem::path branch         = paths.branch / branch_name;
-    const Lines                 branch_content = io::content_lines(branch, 1, error_message);
-    const std::filesystem::path local          = paths.local / branch_name;
-    const std::filesystem::path merge          = local / filename_merge;
-    const std::filesystem::path conflict       = local / filename_conflict;
-    const std::string merge_buffer = std::filesystem::is_regular_file(merge) ? io::content(merge, 0, error_message) : std::string{};
-    std::string       version_id;
-    std::string       tree_id;
+    const std::string                  branch_name    = io::content(paths.current, 0, error_message);
+    const std::filesystem::path        branch         = paths.branch / branch_name;
+    const Lines                        branch_content = io::content_lines(branch, 1, error_message);
+    const std::filesystem::path        local          = paths.local / branch_name;
+    const std::filesystem::path        merge          = local / filename_merge;
+    const std::filesystem::path        conflict       = local / filename_conflict;
+    std::vector<std::filesystem::path> input;
+    std::string                        merge_buffer;
+    std::string                        version_id;
+    std::string                        tree_id;
     if (!branch_content.empty()) {
         version_id                  = branch_content[0];
         const Lines version_content = io::content_lines(paths.object / version_id, 1, error_message);
@@ -291,12 +294,21 @@ void version::create(Paths& paths, const Lines& input_raw, std::string message, 
         tree_id = version_content[VERSION_ROOT_TREE];
     }
 
-    const TreeMap                            tree_map = version::tree_content_map(paths.object, tree_id, error_message);
-    const std::vector<std::filesystem::path> input    = process_input(paths, input_raw, version_id, tree_id, tree_map, error_message);
+    const TreeMap tree_map = version::tree_content_map(paths.object, tree_id, error_message);
+    if (std::filesystem::is_regular_file(merge)) {
+        merge_buffer = io::content(merge, 0, error_message);
+        input        = process_input(paths, {"*"}, version_id, tree_id, tree_map, error_message);
 #ifndef LVC_BENCHMARK_BUILD
-    if (!confirm_input(paths, input, tree_id, tree_map, branch_name, error_message))
-        return;
+        if (!confirm_input(paths, input, tree_id, tree_map, branch_name, 1, error_message))
+            return;
 #endif
+    } else {
+        input = process_input(paths, input_raw, version_id, tree_id, tree_map, error_message);
+#ifndef LVC_BENCHMARK_BUILD
+        if (!confirm_input(paths, input, tree_id, tree_map, branch_name, error_message))
+            return;
+#endif
+    }
 
     Pending       stat_cache_pending = {.type = PendingType::rename, .src = paths.get_tmp_file()};
     std::ofstream stat_cache(stat_cache_pending.src, std::ios::binary | std::ios::trunc | std::ios::out);

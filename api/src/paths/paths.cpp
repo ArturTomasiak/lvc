@@ -45,7 +45,7 @@ Paths::~Paths() {
 
     std::filesystem::remove_all(tmp);
 
-#if defined(LVC_LINUX) and !defined(LVC_BENCHMARK_BUILD)
+#if defined(LVC_LINUX) defined(LVC_SYNC)
     sync();
 #endif
 };

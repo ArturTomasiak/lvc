@@ -17,6 +17,9 @@ void operation::revert(Paths& paths, std::string version_id, Lines& input_raw, c
     std::vector<std::filesystem::path> ignore          = paths.resolve(ignore_raw, version_id, tree_id, tree_map, 0, 1, 0);
     CHECKERROR(error_message);
 
+    const std::string branch_name = io::content(paths.current, 0, error_message);
+    paths.move_pending({.type = PendingType::remove_conditional_exists, .dest = paths.local / branch_name / filename_merge});
+
     std::unordered_set<std::filesystem::path> ignore_set(ignore.begin(), ignore.end());
 
     std::vector<object::info> objects = version::all_objects(tree_id, tree_map, ignore_set, error_message);
