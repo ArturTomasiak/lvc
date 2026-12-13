@@ -94,4 +94,4 @@ print(f"lvc: {lvc_20:.1f} ms")
 first_id = subprocess.check_output(
     ["lvc", "history"], text=True
 ).split()[0]
-subprocess.run(["lvc", "revert", first_id], check=True, **quiet)
+subprocess.run(["lvc", "revert", first_id, "*"], check=True, **quiet)
