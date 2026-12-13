@@ -22,10 +22,12 @@ Paths::Paths(const char* lvc_c_str, bool preallocate, char** error_message)
       root(lvc.parent_path()),
       object(lvc / foldername_object),
       branch(lvc / foldername_branch),
+      category(lvc / foldername_category),
       current(lvc / filename_current),
       storage(root / filename_storage),
       ignore(root / filename_ignore),
       local(branch / foldername_local),
+      cache(lvc / foldername_cache),
       name(lvc / filename_name),
       tmp(tmp_directory(root, lvc, local, error_message)) {
     if (preallocate)
@@ -43,7 +45,7 @@ Paths::~Paths() {
 
     std::filesystem::remove_all(tmp);
 
-#ifdef LVC_LINUX
+#if defined(LVC_LINUX) and defined(LVC_SYNC)
     sync();
 #endif
 };

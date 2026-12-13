@@ -33,7 +33,7 @@ bool lvc::history(int argc, char* argv[]) {
     if (error_message != 0)
         return 0;
 
-    for (int i = 2; i < argc - 1; i++) {
+    for (int i = 2; i < argc; i++) {
         if (!std::strcmp(argv[i], "depth"))
             depth = std::stoll(argv[++i]);
         else if (!std::strcmp(argv[i], "length"))
@@ -58,6 +58,8 @@ bool lvc::history(int argc, char* argv[]) {
     }
 
     LvcVersion* version = lvc_history(lvc.c_str(), branch.c_str(), &error_message);
+    if (error_message || !version)
+        return false;
     print_history(version, depth, length);
     lvc_history_free(version);
     return 1;

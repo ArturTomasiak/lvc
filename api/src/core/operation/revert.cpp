@@ -4,27 +4,30 @@
 // directory to the state of the version_id. Does not touch files specified by
 // lvc.ignore.
 
-void operation::revert(Paths& paths, std::string version_id, std::vector<std::string>& input_raw, char** error_message) {
+void operation::revert(Paths& paths, std::string version_id, Lines& input_raw, char** error_message) {
     if (!lvc_version_exists(paths.lvc.c_str(), version_id.c_str(), error_message)) {
         error_message_creator("Invalid version ID " + version_id, error_message);
         return;
     }
 
-    std::vector<std::string>           ignore_raw = io::content_lines(paths.ignore, 0, 0, error_message);
-    std::vector<std::filesystem::path> ignore     = paths.resolve(ignore_raw, version_id, 0, 1);
+    const Lines                        version_content = io::content_lines(paths.object / version_id, 1, error_message);
+    const std::string                  tree_id         = version_content.empty() ? std::string{} : version_content[VERSION_ROOT_TREE];
+    TreeMap                            tree_map        = version::tree_content_map(paths.object, tree_id, error_message);
+    Lines                              ignore_raw      = io::content_lines(paths.ignore, 0, error_message);
+    std::vector<std::filesystem::path> ignore          = paths.resolve(ignore_raw, version_id, tree_id, tree_map, 0, 1, 0);
     CHECKERROR(error_message);
 
-    std::unordered_set<std::string_view> ignore_set;
-    ignore_set.reserve(ignore.size());
-    for (const std::string& entry : ignore)
-        ignore_set.insert(entry);
+    const std::string branch_name = io::content(paths.current, 0, error_message);
+    paths.move_pending({.type = PendingType::remove_conditional_exists, .dest = paths.local / branch_name / filename_merge});
 
-    std::vector<object::info> objects = version::all_objects(paths.object, version_id, ignore_set, error_message);
+    std::unordered_set<std::filesystem::path> ignore_set(ignore.begin(), ignore.end());
+
+    std::vector<object::info> objects = version::all_objects(tree_id, tree_map, ignore_set, error_message);
 
     if (input_raw.empty())
         input_raw.push_back("/");
 
-    std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, 0, 1);
+    std::vector<std::filesystem::path> input = paths.resolve(input_raw, version_id, tree_id, tree_map, 0, 1, 0);
     CHECKERROR(error_message);
 
     std::unordered_set<std::filesystem::path> input_set(input.begin(), input.end());
@@ -41,7 +44,7 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
             std::filesystem::path relative = entry.path().lexically_relative(paths.root);
             if (!input_set.contains(relative.string()))
                 continue;
-            if (std::filesystem::is_directory(entry.path()))
+            if (std::filesystem::is_directory(entry.symlink_status()))
                 remove_dir.emplace_back(std::move(entry.path()));
             else
                 paths.move_pending({.type = PendingType::remove, .dest = std::move(entry.path())});
@@ -61,7 +64,7 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
                 error_message_creator("Missing blob: " + object.id, error_message);
                 return;
             }
-            std::string buffer  = io::content(blob, 1, 1, error_message);
+            std::string buffer  = io::content(blob, 1, error_message);
             Pending     pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = paths.root / object.path};
             io::file(pending.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 0, error_message);
             paths.move_pending({.type = PendingType::create_directories_conditional, .dest = pending.dest.parent_path()});
@@ -70,4 +73,7 @@ void operation::revert(Paths& paths, std::string version_id, std::vector<std::st
             paths.move_pending({.type = PendingType::create_directory_conditional, .dest = paths.root / object.path});
         }
     }
+
+    if (!*error_message)
+        std::cout << "Successfully reverted to: " << version_id;
 }

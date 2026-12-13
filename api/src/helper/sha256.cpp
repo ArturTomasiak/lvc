@@ -1,6 +1,12 @@
 #include <bit>
 #include <helper.hpp>
 
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && !defined(_MSC_VER)
+#include <cpuid.h>
+#include <immintrin.h>
+#define LVC_SHA_NI
+#endif
+
 static constexpr uint32_t k[64] = {
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,
     0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa,
@@ -12,9 +18,13 @@ static constexpr uint32_t k[64] = {
 static void process_chunk(const uint8_t* chunk, uint32_t state[8]) {
     uint32_t w[16];
     for (uint8_t i = 0; i < 16; i++) {
-        uint8_t offset = i * 4;
-        w[i]           = (static_cast<uint32_t>(chunk[offset]) << 24) | (static_cast<uint32_t>(chunk[offset + 1]) << 16) |
-               (static_cast<uint32_t>(chunk[offset + 2]) << 8) | (static_cast<uint32_t>(chunk[offset + 3]));
+        uint32_t word;
+        std::memcpy(&word, chunk + i * 4, sizeof(word));
+
+        if constexpr (std::endian::native == std::endian::little)
+            word = __builtin_bswap32(word);
+
+        w[i] = word;
     }
 
     uint32_t a = state[0];
@@ -65,6 +75,52 @@ static void process_chunk(const uint8_t* chunk, uint32_t state[8]) {
     state[7] += h;
 }
 
+#ifdef LVC_SHA_NI
+
+static bool has_sha256_extensions() {
+    unsigned a, b, c, d;
+    return __get_cpuid(1, &a, &b, &c, &d) && (c & bit_SSSE3) && __get_cpuid_count(7, 0, &a, &b, &c, &d) && (b & bit_SHA);
+}
+
+__attribute__((target("sha,ssse3"))) static void sha256_blocks(const uint8_t* data, size_t count, uint32_t state[8]) {
+    __m128i abef = _mm_set_epi32(state[0], state[1], state[4], state[5]);
+    __m128i cdgh = _mm_set_epi32(state[2], state[3], state[6], state[7]);
+    const __m128i swap = _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+
+    for (size_t block = 0; block < count; ++block, data += 64) {
+        const __m128i prev_abef = abef;
+        const __m128i prev_cdgh = cdgh;
+        __m128i w[4];
+
+#pragma GCC unroll 16
+        for (int i = 0; i < 16; ++i) {
+            const int j = i & 3;
+
+            if (i < 4) {
+                w[j] = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(data + 16 * i)), swap);
+            } else {
+                __m128i next = _mm_sha256msg1_epu32(w[j], w[(j + 1) & 3]);
+                next = _mm_add_epi32(next, _mm_alignr_epi8(w[(j + 3) & 3], w[(j + 2) & 3], 4));
+                w[j] = _mm_sha256msg2_epu32(next, w[(j + 3) & 3]);
+            }
+
+            const __m128i wk = _mm_add_epi32(w[j], _mm_loadu_si128(reinterpret_cast<const __m128i*>(k + 4 * i)));
+            cdgh = _mm_sha256rnds2_epu32(cdgh, abef, wk);
+            abef = _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32(wk, 0x0e));
+        }
+
+        abef = _mm_add_epi32(abef, prev_abef);
+        cdgh = _mm_add_epi32(cdgh, prev_cdgh);
+    }
+
+    const __m128i feba = _mm_shuffle_epi32(abef, 0x1b);
+    const __m128i hgdc = _mm_shuffle_epi32(cdgh, 0x1b);
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(state), _mm_unpacklo_epi64(feba, hgdc));
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(state + 4), _mm_unpackhi_epi64(feba, hgdc));
+}
+
+#endif
+
 void sha256(const char* in, uint64_t in_len, char out[65]) {
     if (!out || (!in && in_len))
         return;
@@ -86,10 +142,22 @@ void sha256(const char* in, uint64_t in_len, char out[65]) {
 
     uint32_t state[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
 
-    for (size_t i = 0; i < in_chunks; i++)
-        process_chunk((const uint8_t*)in + (i * 64), state);
-    for (size_t i = 0; i < padding_chunks; i++)
-        process_chunk(padding + (i * 64), state);
+#ifdef LVC_SHA_NI
+    static const bool accelerated = has_sha256_extensions();
+    if (accelerated) {
+        if (in_chunks)
+            sha256_blocks(reinterpret_cast<const uint8_t*>(in), in_chunks, state);
+
+        sha256_blocks(padding, padding_chunks, state);
+    } else
+#endif
+    {
+        for (size_t i = 0; i < in_chunks; i++)
+            process_chunk(reinterpret_cast<const uint8_t*>(in) + i * 64, state);
+
+        for (size_t i = 0; i < padding_chunks; i++)
+            process_chunk(padding + i * 64, state);
+    }
 
     static constexpr char hex[] = "0123456789abcdef";
 

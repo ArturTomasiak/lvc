@@ -1,15 +1,17 @@
 #include <algorithm>
 #include <core.hpp>
 #include <paths.hpp>
+#include <sys/stat.h>
+
+using CacheMap = std::unordered_map<std::filesystem::path, stat_cache>;
 
 struct ProcessedInput {
-    bool                     root      = false;
-    bool                     directory = false;
-    std::vector<std::string> path_components;
+    bool  root      = false;
+    bool  directory = false;
+    Lines path_components;
 };
 
-static void
-process_input(const std::vector<std::string>& inputs, std::vector<ProcessedInput>& included, std::vector<ProcessedInput>& excluded) {
+static void process_input(const Lines& inputs, std::vector<ProcessedInput>& included, std::vector<ProcessedInput>& excluded) {
     std::string       component;
     std::stringstream stream;
     for (std::string input : inputs) {
@@ -69,8 +71,7 @@ static bool match_glob(std::string_view pattern, std::string_view text) {
     return pattern_pos == pattern.size();
 }
 
-static bool matches_target(
-    const ProcessedInput& rule, const std::vector<std::string>& target, size_t target_component_count, bool target_is_directory) {
+static bool matches_target(const ProcessedInput& rule, const Lines& target, size_t target_component_count, bool target_is_directory) {
     const size_t pattern_count = rule.path_components.size();
     if (pattern_count == 0) {
         return target_is_directory && target_component_count == 0;
@@ -92,7 +93,7 @@ static bool matches_target(
     return true;
 }
 
-static bool rule_selects_file(const ProcessedInput& rule, const std::vector<std::string>& file_components) {
+static bool rule_selects_file(const ProcessedInput& rule, const Lines& file_components) {
     if (matches_target(rule, file_components, file_components.size(), rule.directory))
         return true;
 
@@ -107,7 +108,7 @@ static bool match(
     const std::filesystem::path& relative_path, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded,
     bool& excluded_match) {
     excluded_match = false;
-    std::vector<std::string> components;
+    Lines components;
     components.reserve(PREALLOCATE_SMALL);
 
     for (const std::filesystem::path& component : relative_path)
@@ -125,17 +126,15 @@ static bool match(
 }
 
 static std::vector<std::filesystem::path> resolve_processed(
-    Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, const std::string& version_id,
-    bool prefix_deleted, bool include_folders, char** error_message) {
-    std::vector<std::filesystem::path>        result;
+    Paths& paths, const std::vector<ProcessedInput>& included, const std::vector<ProcessedInput>& excluded, VersionMap& version,
+    CacheMap& cache, bool prefix_deleted, bool include_folders, bool only_changed, char** error_message) {
+    std::vector<std::filesystem::path> result;
+    result.reserve(PREALLOCATE);
     std::unordered_set<std::filesystem::path> working_dir;
     bool                                      excluded_match;
 
     if (included.empty())
         return result;
-
-    result.reserve(PREALLOCATE);
-    std::unordered_map<std::filesystem::path, object::info> version = version::map_all_objects(paths, version_id, error_message);
 
     try {
         std::filesystem::recursive_directory_iterator iterator(paths.root);
@@ -145,13 +144,28 @@ static std::vector<std::filesystem::path> resolve_processed(
                 iterator.disable_recursion_pending();
                 continue;
             }
+
+            version.erase(relative_path);
+
+            if (only_changed && entry.is_regular_file()) {
+                const auto it = cache.find(relative_path);
+                if (it != cache.end()) {
+                    stat_cache& cache = it->second;
+                    struct stat s{};
+                    if (stat(entry.path().c_str(), &s) != 0) {
+                        error_message_creator("Failed to get file metadata: " + entry.path().string(), error_message);
+                        return result;
+                    }
+                    if (cache.mtime_sec == s.st_mtim.tv_sec && cache.mtime_nsec == s.st_mtim.tv_nsec &&
+                        cache.ctime_sec == s.st_ctim.tv_sec && cache.ctime_nsec == s.st_ctim.tv_nsec && cache.ino == s.st_ino &&
+                        cache.dev == s.st_dev && cache.size == s.st_size)
+                        continue;
+                }
+            }
+
             if (!include_folders && entry.is_directory())
                 continue;
-            if (!version.empty()) {
-                const auto it = version.find(relative_path);
-                if (it != version.end())
-                    version.erase(it);
-            }
+
             if (!match(relative_path, included, excluded, excluded_match)) {
                 if (excluded_match)
                     iterator.disable_recursion_pending();
@@ -169,9 +183,6 @@ static std::vector<std::filesystem::path> resolve_processed(
 
     for (auto it = version.begin(); it != version.end(); it++) {
         object::info& object = it->second;
-        if (!include_folders)
-            if (object.type == object::type::tree)
-                continue;
         if (!working_dir.contains(object.path)) {
             if (match(object.path, included, excluded, excluded_match)) {
                 if (prefix_deleted)
@@ -185,13 +196,48 @@ static std::vector<std::filesystem::path> resolve_processed(
     return result;
 }
 
-std::vector<std::filesystem::path>
-Paths::resolve(const std::vector<std::string>& inputs, const std::string version_id, bool prefix_deleted, bool include_folders) {
+static CacheMap cache_map_create(const std::filesystem::path& cache, const std::string& version_id, char** error_message) {
+    const std::filesystem::path path = cache / version_id;
+    if (!std::filesystem::exists(path))
+        return {};
+    CacheMap cache_map;
+    cache_map.reserve(PREALLOCATE);
+    Lines content = io::content_lines(path, 0, error_message);
+    for (std::string& line : content) {
+        stat_cache   cache;
+        const size_t first         = line.find(' ');
+        const size_t second        = line.find(' ', first + 1);
+        const size_t third         = line.find(' ', second + 1);
+        const size_t fourth        = line.find(' ', third + 1);
+        const size_t fifth         = line.find(' ', fourth + 1);
+        const size_t sixth         = line.find(' ', fifth + 1);
+        const size_t seventh       = line.find(' ', sixth + 1);
+        cache.mtime_sec            = std::stoll(line.substr(0, first));
+        cache.mtime_nsec           = std::stoll(line.substr(first + 1, second - first - 1));
+        cache.ctime_sec            = std::stoll(line.substr(second + 1, third - second - 1));
+        cache.ctime_nsec           = std::stoll(line.substr(third + 1, fourth - third - 1));
+        cache.ino                  = std::stoll(line.substr(fourth + 1, fifth - fourth - 1));
+        cache.dev                  = std::stoll(line.substr(fifth + 1, sixth - fifth - 1));
+        cache.size                 = std::stoll(line.substr(sixth + 1, seventh - sixth - 1));
+        std::filesystem::path path = line.substr(seventh + 1);
+        cache_map.insert({std::move(path), std::move(cache)});
+    }
+    return cache_map;
+}
+
+std::vector<std::filesystem::path> Paths::resolve(
+    const Lines& inputs, const std::string& version_id, const std::string& tree_id, const TreeMap& tree_map, bool prefix_deleted,
+    bool include_folders, bool only_changed) {
     std::vector<ProcessedInput> included;
     std::vector<ProcessedInput> excluded;
     included.reserve(inputs.size());
     excluded.reserve(inputs.size());
     process_input(inputs, included, excluded);
 
-    return resolve_processed(*this, included, excluded, version_id, prefix_deleted, include_folders, error_message);
+    VersionMap version = version::map_all_objects(tree_id, tree_map, error_message);
+    CacheMap   cache_map;
+    if (only_changed)
+        cache_map = cache_map_create(cache, version_id, error_message);
+
+    return resolve_processed(*this, included, excluded, version, cache_map, prefix_deleted, include_folders, only_changed, error_message);
 }

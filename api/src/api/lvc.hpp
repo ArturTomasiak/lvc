@@ -1,5 +1,7 @@
 #pragma once
 
+#define LVC_BENCHMARK_BUILD
+
 // MODIFIABLE
 #define PREALLOCATE_SMALL 10 // minimize vector allocations
 #define PREALLOCATE       30
@@ -99,7 +101,8 @@ LVC_API void              lvc_history_free(LvcVersion* version) LVC_NOEXCEPT;
 LVC_API void              lvc_terminal_conflict_solver(const char* lvc, char** error_message) LVC_NOEXCEPT;
 LVC_API void              lvc_diff(const char* lvc, int argc, char* argv[], char** error_message) LVC_NOEXCEPT;
 LVC_API LvcConflictArray* lvc_merge(const char* lvc, const char* src_branch_name, const char* src_lvc, char** error_message) LVC_NOEXCEPT;
-LVC_API void     lvc_revert(const char* lvc, char* version_id, size_t input_count, char** input, char** error_message) LVC_NOEXCEPT;
+LVC_API void     lvc_revert(const char* lvc, const char* version_id, size_t input_count, char** input, char** error_message) LVC_NOEXCEPT;
+LVC_API char*    lvc_latest_version(const char* lvc, char** error_message) LVC_NOEXCEPT;
 LVC_API LVC_BOOL lvc_version_exists(const char* lvc, const char* id, char** error_message) LVC_NOEXCEPT;
 LVC_API LVC_BOOL lvc_branch_exists(const char* lvc, const char* name, char** error_message) LVC_NOEXCEPT;
 LVC_API void     lvc_free_charpp(char** arr) LVC_NOEXCEPT;
@@ -109,20 +112,20 @@ LVC_API void     lvc_run_tests(char** error_message) LVC_NOEXCEPT;
 #endif
 
 // defines which line of deflated version has what content
-#define VERSION_PATTERN     0
-#define VERSION_ROOT_TREE   1
-#define VERSION_MESSAGE     2
-#define VERSION_AUTHOR      3
-#define VERSION_BRANCH      4
-#define VERSION_BRANCH_FROM 5
-#define VERSION_BRANCH_TO   6
+#define VERSION_ROOT_TREE   0
+#define VERSION_MESSAGE     1
+#define VERSION_AUTHOR      2
+#define VERSION_BRANCH      3
+#define VERSION_BRANCH_FROM 4
+#define VERSION_BRANCH_TO   5
 
 // type string defines
-#define TYPE_VERSION "version"
-#define TYPE_TREE    "tree"
-#define TYPE_BLOB    "blob"
-#define TYPE_PREPARE "prepare"
-#define TYPE_BRANCH  "branch"
+#define TYPE_VERSION         "version"
+#define TYPE_TREE            "tree"
+#define TYPE_BLOB            "blob"
+#define TYPE_PREPARE         "prepare"
+#define TYPE_BRANCH          "branch"
+#define TREE_CACHE_SEPARATOR "4"
 
 // prefixes
 

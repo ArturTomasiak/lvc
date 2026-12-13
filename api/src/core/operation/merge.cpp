@@ -4,7 +4,7 @@ static void copy_tree_objects(Paths& dest_paths, Paths& src_paths, const std::st
     const Pending pending_tree = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.object / tree_id};
 
     const std::filesystem::path tree    = src_paths.object / tree_id;
-    const Lines                 content = io::content_lines(tree, 1, 1, error_message);
+    const Lines                 content = io::content_lines(tree, 1, error_message);
 
     for (const std::string& line : content) {
         const size_t      id_pos = line.find(' ');
@@ -14,7 +14,7 @@ static void copy_tree_objects(Paths& dest_paths, Paths& src_paths, const std::st
             const Pending pending = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.object / id};
             if (std::filesystem::is_regular_file(pending.dest))
                 continue;
-            const std::string buffer = io::content(src_paths.object / id, 0, 0, error_message);
+            const std::string buffer = io::content(src_paths.object / id, 0, error_message);
             io::file(pending.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 0, error_message);
             dest_paths.move_pending(pending);
         } else if (type == TYPE_TREE) {
@@ -22,7 +22,7 @@ static void copy_tree_objects(Paths& dest_paths, Paths& src_paths, const std::st
         }
     }
 
-    const std::string buffer = io::content(tree, 0, 0, error_message);
+    const std::string buffer = io::content(tree, 0, error_message);
     io::file(pending_tree.src, std::ios::binary | std::ios::trunc, buffer.data(), buffer.size(), 0, error_message);
     dest_paths.move_pending(pending_tree);
 }
@@ -31,19 +31,31 @@ static void copy_version_objects(Paths& dest_paths, Paths& src_paths, const std:
     const Pending pending = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.object / id};
 
     const std::filesystem::path src_path = src_paths.object / id;
-    const std::string           version  = io::content(src_path, 1, 0, error_message);
+    const std::string           version  = io::content(src_path, 1, error_message);
     if (version.empty()) {
         error_message_creator("Couldn't read object from src: " + src_path.generic_string(), error_message);
         return;
     }
 
-    const size_t      tree_start = version.find('\n');
-    const std::string tree       = version.substr(tree_start + 1, 64);
+    const std::string tree = version.substr(0, version.find('\n'));
 
     copy_tree_objects(dest_paths, src_paths, tree, error_message);
 
     io::file(pending.src, std::ios::binary | std::ios::trunc, version.data(), version.size(), 1, error_message);
     dest_paths.move_pending(pending);
+
+    const std::string cache_name = tree + postfix_tree_cache;
+    const Pending     cache      = {
+                 .type = PendingType::rename,
+                 .src  = dest_paths.get_tmp_file(),
+                 .dest = dest_paths.object / cache_name,
+    };
+    std::error_code ec;
+    if (!std::filesystem::copy_file(src_paths.object / cache_name, cache.src, ec)) {
+        error_message_creator("Failed to import tree cache " + cache_name + ": " + ec.message(), error_message);
+        return;
+    }
+    dest_paths.move_pending(cache);
 }
 
 static bool is_binary(const std::string& buffer) {
@@ -95,7 +107,6 @@ LvcConflictArray* operation::merge(
     const std::filesystem::path src_branch    = src_paths.branch / src_branch_name;
     const std::filesystem::path dest_branch   = dest_paths.branch / dest_branch_name;
     const std::filesystem::path conflict_path = dest_paths.local / dest_branch_name / filename_conflict;
-    const std::string           dest_category = category::get(io::content(dest_branch, 1, 0, error_message));
 
     Lines src_versions;
     Lines dest_versions;
@@ -134,18 +145,37 @@ LvcConflictArray* operation::merge(
 
     const std::string merge_buffer = src_branch_name + '\n' + src_id + '\n' + common_id;
 
-    std::unordered_map<std::filesystem::path, object::info> dest_map;
-    std::unordered_map<std::filesystem::path, object::info> src_map;
-    std::unordered_map<std::filesystem::path, object::info> common_map =
-        common_id.empty() ? std::unordered_map<std::filesystem::path, object::info>{}
-                          : version::map_all_objects(dest_paths, common_id, error_message);
+    Lines       src_content     = io::content_lines(src_paths.object / src_id, 1, error_message);
+    std::string src_tree_id     = src_content.empty() ? std::string{} : src_content[VERSION_ROOT_TREE];
+    TreeMap     src_tree_map    = version::tree_content_map(src_paths.object, src_tree_id, error_message);
+    Lines       dest_content    = io::content_lines(dest_paths.object / dest_id, 1, error_message);
+    std::string dest_tree_id    = dest_content.empty() ? std::string{} : dest_content[VERSION_ROOT_TREE];
+    TreeMap     dest_tree_map   = version::tree_content_map(dest_paths.object, dest_tree_id, error_message);
+    Lines       common_content  = io::content_lines(dest_paths.object / common_id, 1, error_message);
+    std::string common_tree_id  = common_content.empty() ? std::string{} : common_content[VERSION_ROOT_TREE];
+    TreeMap     common_tree_map = version::tree_content_map(dest_paths.object, common_tree_id, error_message);
+
+    VersionMap dest_map;
+    VersionMap src_map;
+    VersionMap common_map = common_id.empty() ? VersionMap{} : version::map_all_objects(common_tree_id, common_tree_map, error_message);
     std::vector<std::filesystem::path> all_paths;
 
     {
-        const std::vector<object::info> dest_objects = version::all_objects(dest_paths.object, dest_id, {}, error_message);
-        const std::vector<object::info> src_objects  = version::all_objects(src_paths.object, src_id, {}, error_message);
+        const std::vector<std::filesystem::path> dest_ignore =
+            std::filesystem::exists(dest_paths.ignore)
+                ? dest_paths.resolve(io::content_lines(dest_paths.ignore, 0, error_message), dest_id, dest_tree_id, dest_tree_map, 0, 1, 0)
+                : std::vector<std::filesystem::path>{};
+        const std::unordered_set<std::filesystem::path> dest_ignore_set{dest_ignore.begin(), dest_ignore.end()};
+        const std::vector<object::info> dest_objects = version::all_objects(dest_tree_id, dest_tree_map, dest_ignore_set, error_message);
 
-        if (branch::changed_since_ver(dest_paths, dest_objects, error_message)) {
+        const std::vector<std::filesystem::path> src_ignore =
+            std::filesystem::exists(src_paths.ignore)
+                ? src_paths.resolve(io::content_lines(src_paths.ignore, 0, error_message), src_id, src_tree_id, src_tree_map, 0, 1, 0)
+                : std::vector<std::filesystem::path>{};
+        const std::unordered_set<std::filesystem::path> src_ignore_set{src_ignore.begin(), src_ignore.end()};
+        const std::vector<object::info> src_objects = version::all_objects(src_tree_id, src_tree_map, src_ignore_set, error_message);
+
+        if (branch::changed_since_ver(dest_paths, dest_objects, dest_ignore_set, error_message)) {
             error_message_creator("Unsaved changes. Create a new version before merging.", error_message);
             return out;
         }
@@ -191,7 +221,7 @@ LvcConflictArray* operation::merge(
 
         if (dest) {
             dest_tree   = dest->type == object::type::tree;
-            dest_buffer = io::content(dest_paths.object / dest->id, 1, 1, error_message);
+            dest_buffer = io::content(dest_paths.object / dest->id, 1, error_message);
             if (is_binary(dest_buffer)) {
                 dest_binary = true;
             } else {
@@ -201,7 +231,7 @@ LvcConflictArray* operation::merge(
         }
         if (src) {
             src_tree   = src->type == object::type::tree;
-            src_buffer = io::content(src_paths.object / src->id, 1, 1, error_message);
+            src_buffer = io::content(src_paths.object / src->id, 1, error_message);
             if (is_binary(src_buffer)) {
                 src_binary = true;
             } else {
@@ -210,7 +240,7 @@ LvcConflictArray* operation::merge(
             }
         }
         if (common) {
-            const std::string buffer = io::content(dest_paths.object / common->id, 1, 1, error_message);
+            const std::string buffer = io::content(dest_paths.object / common->id, 1, error_message);
             if (!is_binary(buffer)) {
                 std::istringstream stream(std::move(buffer));
                 common_lines = io::stream_to_lines(stream);
@@ -220,19 +250,20 @@ LvcConflictArray* operation::merge(
         if (dest && src && !dest_tree && !src_tree) {
             if (dest->id == src->id)
                 continue;
+            if (common && src->id == common->id)
+                continue;
+
             up_to_date            = false;
             const Pending pending = {.type = PendingType::rename, .src = dest_paths.get_tmp_file(), .dest = dest_paths.root / dest->path};
 
-            if (src->id == common->id)
-                continue;
-
-            if (dest->id == common->id) {
+            if (common && dest->id == common->id) {
                 io::file(pending.src, std::ios::binary | std::ios::trunc, src_buffer.data(), src_buffer.size(), 0, error_message);
                 dest_paths.move_pending(pending);
                 continue;
             }
 
             if (src_binary || dest_binary) {
+                std::cout << "CONFLICT: ASSUMED OURS: " << dest->path << '\n';
                 add_path(out, dest->path, error_message);
                 continue;
             }

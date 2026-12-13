@@ -6,6 +6,7 @@
 #include <vector>
 
 struct Paths;
+using Lines = std::vector<std::string>;
 
 #define CHECKALLOC(dest, error_message, ...)                                                                                               \
     do {                                                                                                                                   \
@@ -19,20 +20,18 @@ struct Paths;
     if (*error_message) [[unlikely]]                                                                                                       \
     return __VA_ARGS__
 
-void  sha256(const char* in, uint64_t in_len, char out[65]);
-char* deflate(const char* in, size_t in_len, size_t& out_len);
-char* inflate(const std::string& in, size_t& out_len);
-
-void insert_pattern(std::string& dest, const std::string& type, const char* category);
+void sha256(const char* in, uint64_t in_len, char out[65]);
+bool deflate(std::ostream& file, char* data, size_t size);
+bool inflate(std::istream& file, std::string& output);
 
 namespace io {
     void file(const std::filesystem::path& path, std::ios_base::openmode flags, char** error_message);
     void file(
         const std::filesystem::path& path, std::ios_base::openmode flags, const char* content, size_t length, bool compress,
         char** error_message);
-    std::string              content(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message);
-    std::vector<std::string> content_lines(const std::filesystem::path& path, bool decompress, bool ignore_pattern, char** error_message);
-    std::vector<std::string> stream_to_lines(std::istream& stream);
+    std::string content(const std::filesystem::path& path, bool decompress, char** error_message);
+    Lines       content_lines(const std::filesystem::path& path, bool decompress, char** error_message);
+    Lines       stream_to_lines(std::istream& stream);
 }
 
 inline bool valid_name(std::string_view name) {
