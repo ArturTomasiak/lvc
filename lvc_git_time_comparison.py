@@ -14,18 +14,18 @@ def prefix_hello_world(paths):
         path.write_bytes(b"Hello world\n" + original)
 
 def apply_changes(paths):
-    prefix_count = len(paths) - 5
+    prefix_count = len(paths) // 2
 
     prefix_hello_world(paths[:prefix_count])
 
     for path in paths[prefix_count:]:
         path.unlink()
 
-    for _ in range(20):
+    for _ in range(50):
         with NamedTemporaryFile(dir=".", prefix="bench-", delete=False) as new_file:
             new_file.write(os.urandom(random.randint(1, 4096)))
 
-def pick_random_files(directory=".", count=25, limit=1000):
+def pick_random_files(directory=".", count=100, limit=2000):
     files = []
     for root, dirs, names in os.walk(directory):
         dirs[:] = [name for name in dirs]
@@ -91,7 +91,7 @@ start = perf_counter()
 subprocess.run(["lvc", "version", "desc", "time measure test", "*"], check=True, **quiet)
 lvc_20 = (perf_counter() - start) * 1000
 
-print("second commit (20 changed, 20 new, 5 deleted))")
+print("second commit (50 changed, 50 new, 50 deleted))")
 print(f"git: {git_20:.1f} ms")
 print(f"lvc: {lvc_20:.1f} ms")
 
