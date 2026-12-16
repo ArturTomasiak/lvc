@@ -83,14 +83,14 @@ static bool has_sha256_extensions() {
 }
 
 __attribute__((target("sha,ssse3"))) static void sha256_blocks(const uint8_t* data, size_t count, uint32_t state[8]) {
-    __m128i abef = _mm_set_epi32(state[0], state[1], state[4], state[5]);
-    __m128i cdgh = _mm_set_epi32(state[2], state[3], state[6], state[7]);
+    __m128i       abef = _mm_set_epi32(state[0], state[1], state[4], state[5]);
+    __m128i       cdgh = _mm_set_epi32(state[2], state[3], state[6], state[7]);
     const __m128i swap = _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
 
     for (size_t block = 0; block < count; ++block, data += 64) {
         const __m128i prev_abef = abef;
         const __m128i prev_cdgh = cdgh;
-        __m128i w[4];
+        __m128i       w[4];
 
 #pragma GCC unroll 16
         for (int i = 0; i < 16; ++i) {
@@ -100,13 +100,13 @@ __attribute__((target("sha,ssse3"))) static void sha256_blocks(const uint8_t* da
                 w[j] = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(data + 16 * i)), swap);
             } else {
                 __m128i next = _mm_sha256msg1_epu32(w[j], w[(j + 1) & 3]);
-                next = _mm_add_epi32(next, _mm_alignr_epi8(w[(j + 3) & 3], w[(j + 2) & 3], 4));
-                w[j] = _mm_sha256msg2_epu32(next, w[(j + 3) & 3]);
+                next         = _mm_add_epi32(next, _mm_alignr_epi8(w[(j + 3) & 3], w[(j + 2) & 3], 4));
+                w[j]         = _mm_sha256msg2_epu32(next, w[(j + 3) & 3]);
             }
 
             const __m128i wk = _mm_add_epi32(w[j], _mm_loadu_si128(reinterpret_cast<const __m128i*>(k + 4 * i)));
-            cdgh = _mm_sha256rnds2_epu32(cdgh, abef, wk);
-            abef = _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32(wk, 0x0e));
+            cdgh             = _mm_sha256rnds2_epu32(cdgh, abef, wk);
+            abef             = _mm_sha256rnds2_epu32(abef, cdgh, _mm_shuffle_epi32(wk, 0x0e));
         }
 
         abef = _mm_add_epi32(abef, prev_abef);

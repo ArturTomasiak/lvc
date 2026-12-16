@@ -53,7 +53,7 @@ static void add_object(
     object->name       = filename;
     object->type       = TYPE_BLOB;
     std::string buffer = io::content(path, 0, error_message);
-    object::create(object_dir, TYPE_BLOB, buffer, object->id, error_message);
+    object::create(object_dir, buffer, object->id, error_message);
 
     stat_cache << s.st_mtim.tv_sec << ' ';
     stat_cache << s.st_mtim.tv_nsec << ' ';
@@ -101,7 +101,7 @@ static std::string tree_builder(
     }
 
     std::string id;
-    object::create(object_dir, TYPE_TREE, tree_content, id, error_message);
+    object::create(object_dir, tree_content, id, error_message);
     tree_cache += id + '\n' + tree_content + std::string{TREE_CACHE_SEPARATOR} + '\n';
     return id;
 }
@@ -327,7 +327,7 @@ void version::create(Paths& paths, const Lines& input_raw, std::string message, 
     const Pending pending = {.type = PendingType::rename, .src = paths.get_tmp_file(), .dest = branch};
 
     std::string new_version;
-    object::create(paths.object, TYPE_VERSION, buffer, new_version, error_message);
+    object::create(paths.object, buffer, new_version, error_message);
 
     stat_cache_pending.dest = paths.cache / new_version;
     paths.move_pending(stat_cache_pending);
@@ -387,7 +387,7 @@ void version::create_tmp(
     std::string       buffer = new_root_id + nl + "tmp snapshot" + nl + "lvc";
 
     std::string id;
-    object::create(object_dir, TYPE_VERSION, buffer, id, error_message);
+    object::create(object_dir, buffer, id, error_message);
     io::file(pending.src, std::ios::binary | std::ios::trunc, id.data(), id.size(), 0, error_message);
     paths.move_pending(pending);
 
